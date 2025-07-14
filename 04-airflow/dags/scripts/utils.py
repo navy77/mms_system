@@ -462,10 +462,9 @@ class AirflowLogic:
 
             df_kafka_all, df_kafka_offset = KafkaOperations(self.project_id,self.data_type).kafka_consumer_logic(df_kafka_params)
             df_kafka_all.fillna(0,inplace=True)
-            print(df_kafka_all.head(10))
             # df_kafka_result =  data/status/alarm
             df_kafka_result = KafkaOperations(self.project_id,self.data_type).separate_kafka_data(df_kafka_all,self.data_type)
-            df_kafka_device = KafkaOperations(self.project_id,self.data_type).separate_kafka_device(df_kafka_all,'mqtt',self.project_id,100)
+            df_kafka_device = KafkaOperations(self.project_id,self.data_type).separate_kafka_device(df_kafka_all,'mqtt',self.project_id,5) # check 5 minute
 
             # merge df_data & df_device
             df_kafka_final =  pd.merge(df_kafka_device,df_kafka_result, on=['mc_no','process'], how='left') 
