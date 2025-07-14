@@ -1,0 +1,75 @@
+erDiagram
+    project_tb {
+        VARCHAR(20) project_id PK
+        VARCHAR(20) div_name
+        VARCHAR(20) process
+        BOOL init_project
+        BOOL init_db
+        TIMESTAMP created_at
+    }
+
+    record_tb {
+        SERIAL record_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) db_name
+        VARCHAR(20) data_type
+        VARCHAR(20) tb_name
+        TIMESTAMP created_at
+    }
+
+    kafka_tb {
+        SERIAL kafka_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) data_type
+        VARCHAR(20) kafka_topic
+        SMALLINT kafka_partition
+        BIGINT previous_offset
+        TIMESTAMP created_at
+    }
+
+    machine_tb {
+        SERIAL machine_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) mc_no
+        TIMESTAMP created_at
+    }
+
+    col_name_tb {
+        SERIAL col_name_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) col_type
+        VARCHAR(20) col_name
+        TIMESTAMP created_at
+    }
+
+    external_tb {
+        SERIAL external_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) external_db
+        VARCHAR(20) external_tb
+        TIMESTAMP created_at
+    }
+
+    external_col_tb {
+        SERIAL external_col_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) external_col
+        TIMESTAMP created_at
+    }
+
+    calculate_tb {
+        SERIAL calculate_id PK
+        VARCHAR(20) project_id FK
+        VARCHAR(20) data_type
+        VARCHAR(20) calculate_no
+        VARCHAR(20) calculate_factor
+        TIMESTAMP created_at
+    }
+
+    project_tb ||--o{ record_tb : has
+    project_tb ||--o{ kafka_tb : has
+    project_tb ||--o{ machine_tb : has
+    project_tb ||--o{ col_name_tb : has
+    project_tb ||--o{ external_tb : has
+    project_tb ||--o{ external_col_tb : has
+    project_tb ||--o{ calculate_tb : has

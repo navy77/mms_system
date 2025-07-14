@@ -1,0 +1,760 @@
+[
+    {
+        "id": "f6f2187d.f17ca8",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "16a1cf20cc5f8e6b",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "6c3de2961f80f7fa",
+        "x": 630,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "2eab1dde50b246dd",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "data/mic/demo1/a1",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "data/mic/demo1/a1",
+        "payloadType": "str",
+        "x": 200,
+        "y": 60,
+        "wires": [
+            [
+                "16d9f280d7ece04b"
+            ]
+        ]
+    },
+    {
+        "id": "16d9f280d7ece04b",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "data",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var lot = \"AAA\"\n    var data1 = count;\n    var data2 = count;\n    var data3 = count;\n    var data4 = count;\n    var data5 = count;\n    var data6 = count;\n    var data7 = count;\n    var data8 = count;\n    var data9 = count;\n    var data10 = count;\n\n    var newMsg = {\n        payload: { lot,data1, data2, data3, data4, data5, data6, data7, data8, data9, data10 },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 60,
+        "wires": [
+            [
+                "16a1cf20cc5f8e6b"
+            ]
+        ]
+    },
+    {
+        "id": "e4e18f48b87d2574",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "reset",
+        "props": [
+            {
+                "p": "reset",
+                "v": "0",
+                "vt": "num"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 250,
+        "y": 180,
+        "wires": [
+            [
+                "e8ae1de7eb1e7f41",
+                "b927d2fbf35b944d",
+                "16d9f280d7ece04b"
+            ]
+        ]
+    },
+    {
+        "id": "f3b66ea01ccf6747",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "6c3de2961f80f7fa",
+        "x": 630,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "152ab9dd2fb36f45",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "status/mic/demo1/a1",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "status/mic/demo1/a1",
+        "payloadType": "str",
+        "x": 200,
+        "y": 260,
+        "wires": [
+            [
+                "9a02d5a0c95e8fb6"
+            ]
+        ]
+    },
+    {
+        "id": "9a02d5a0c95e8fb6",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "status",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var status = \"status\"+count;\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 260,
+        "wires": [
+            [
+                "f3b66ea01ccf6747"
+            ]
+        ]
+    },
+    {
+        "id": "31045f6d8383ddfd",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "reset",
+        "props": [
+            {
+                "p": "reset",
+                "v": "0",
+                "vt": "num"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 250,
+        "y": 380,
+        "wires": [
+            [
+                "9a02d5a0c95e8fb6",
+                "4c4071105ca8088c",
+                "103b3960b54a6be5"
+            ]
+        ]
+    },
+    {
+        "id": "3da0aa55024341aa",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "6c3de2961f80f7fa",
+        "x": 1330,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "9e9fe3216e42b58a",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm/mic/demo1/a1",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "alarm/mic/demo1/a1",
+        "payloadType": "str",
+        "x": 900,
+        "y": 60,
+        "wires": [
+            [
+                "b91f39964770a0b2"
+            ]
+        ]
+    },
+    {
+        "id": "b91f39964770a0b2",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\n\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n    context.set(\"count\", count);\n    return null; // Don't send message when resetting\n} else {\n    var status = (count % 2 === 1) \n        ? \"alarm\" + count            // Odd count\n        : \"alarm\" + (count-1) + \"_\";     // Even count\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n\n    count++; // Increment for next time\n    context.set(\"count\", count);\n    return newMsg;\n}\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 60,
+        "wires": [
+            [
+                "3da0aa55024341aa"
+            ]
+        ]
+    },
+    {
+        "id": "234bd315a6357d44",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "reset",
+        "props": [
+            {
+                "p": "reset",
+                "v": "0",
+                "vt": "num"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 950,
+        "y": 180,
+        "wires": [
+            [
+                "b91f39964770a0b2",
+                "080b5b3a1a0126be",
+                "f4e10cb7fbe22ae0"
+            ]
+        ]
+    },
+    {
+        "id": "81d49ee9c0b20a5e",
+        "type": "mqtt out",
+        "z": "f6f2187d.f17ca8",
+        "name": "",
+        "topic": "",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "6c3de2961f80f7fa",
+        "x": 1330,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "e4ebaeb2388c7454",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt/mic/demo1/a1",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "mqtt/mic/demo1/a1",
+        "payloadType": "str",
+        "x": 900,
+        "y": 260,
+        "wires": [
+            [
+                "b1255fc98e2a01fd"
+            ]
+        ]
+    },
+    {
+        "id": "b1255fc98e2a01fd",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt",
+        "func": "// var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    var broker = 0;\n    var modbus = 0;\n    var mac_id = 'aaabbbccc'\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    }; \n    return newMsg; \n\n} else {\n    var broker = 1;\n    var modbus = 1;\n    var mac_id = 'aaabbbccc'\n\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    };\n    return newMsg; \n}\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 260,
+        "wires": [
+            [
+                "81d49ee9c0b20a5e"
+            ]
+        ]
+    },
+    {
+        "id": "a1155bdb0c5a883f",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "reset",
+        "props": [
+            {
+                "p": "reset",
+                "v": "0",
+                "vt": "num"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 950,
+        "y": 380,
+        "wires": [
+            [
+                "b1255fc98e2a01fd",
+                "3a939f4aa1e0e2a5",
+                "3a17b8d6d36cfcbf"
+            ]
+        ]
+    },
+    {
+        "id": "f54dce0279c3f0aa",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "data/mic/demo1/a2",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "data/mic/demo1/a2",
+        "payloadType": "str",
+        "x": 200,
+        "y": 100,
+        "wires": [
+            [
+                "b927d2fbf35b944d"
+            ]
+        ]
+    },
+    {
+        "id": "ee171ff20d122aaf",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "data/mic/demo1/a3",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "data/mic/demo1/a3",
+        "payloadType": "str",
+        "x": 200,
+        "y": 140,
+        "wires": [
+            [
+                "e8ae1de7eb1e7f41"
+            ]
+        ]
+    },
+    {
+        "id": "7e9e91339f1ad385",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "status/mic/demo1/a2",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "status/mic/demo1/a2",
+        "payloadType": "str",
+        "x": 200,
+        "y": 300,
+        "wires": [
+            [
+                "4c4071105ca8088c"
+            ]
+        ]
+    },
+    {
+        "id": "a744caa7eaa9d60e",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "status/mic/demo1/a3",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "status/mic/demo1/a3",
+        "payloadType": "str",
+        "x": 200,
+        "y": 340,
+        "wires": [
+            [
+                "103b3960b54a6be5"
+            ]
+        ]
+    },
+    {
+        "id": "b927d2fbf35b944d",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "data",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var lot = \"AAA\"\n    var data1 = count;\n    var data2 = count;\n    var data3 = count;\n    var data4 = count;\n    var data5 = count;\n    var data6 = count;\n    var data7 = count;\n    var data8 = count;\n    var data9 = count;\n    var data10 = count;\n\n    var newMsg = {\n        payload: { lot,data1, data2, data3, data4, data5, data6, data7, data8, data9, data10 },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 100,
+        "wires": [
+            [
+                "16a1cf20cc5f8e6b"
+            ]
+        ]
+    },
+    {
+        "id": "e8ae1de7eb1e7f41",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "data",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var lot = \"AAA\"\n    var data1 = count;\n    var data2 = count;\n    var data3 = count;\n    var data4 = count;\n    var data5 = count;\n    var data6 = count;\n    var data7 = count;\n    var data8 = count;\n    var data9 = count;\n    var data10 = count;\n\n    var newMsg = {\n        payload: { lot,data1, data2, data3, data4, data5, data6, data7, data8, data9, data10 },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 140,
+        "wires": [
+            [
+                "16a1cf20cc5f8e6b"
+            ]
+        ]
+    },
+    {
+        "id": "4c4071105ca8088c",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "status",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var status = \"status\"+count;\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 300,
+        "wires": [
+            [
+                "f3b66ea01ccf6747"
+            ]
+        ]
+    },
+    {
+        "id": "103b3960b54a6be5",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "status",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n} else {\n    var status = \"status\"+count;\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n    count++;\n\n    context.set(\"count\", count); // Store updated count\n    return newMsg; // Send message only when not resetting\n}\n\ncontext.set(\"count\", count); // Store reset count\nreturn null; // Don't send message when resetting\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 340,
+        "wires": [
+            [
+                "f3b66ea01ccf6747"
+            ]
+        ]
+    },
+    {
+        "id": "5ca6b66ea660f9ab",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm/mic/demo1/a2",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "alarm/mic/demo1/a2",
+        "payloadType": "str",
+        "x": 900,
+        "y": 100,
+        "wires": [
+            [
+                "080b5b3a1a0126be"
+            ]
+        ]
+    },
+    {
+        "id": "8d3326f3cfb59330",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm/mic/demo1/a3",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "2",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "alarm/mic/demo1/a3",
+        "payloadType": "str",
+        "x": 900,
+        "y": 140,
+        "wires": [
+            [
+                "f4e10cb7fbe22ae0"
+            ]
+        ]
+    },
+    {
+        "id": "080b5b3a1a0126be",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\n\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n    context.set(\"count\", count);\n    return null; // Don't send message when resetting\n} else {\n    var status = (count % 2 === 1) \n        ? \"alarm\" + count            // Odd count\n        : \"alarm\" + (count-1) + \"_\";     // Even count\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n\n    count++; // Increment for next time\n    context.set(\"count\", count);\n    return newMsg;\n}\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 100,
+        "wires": [
+            [
+                "3da0aa55024341aa"
+            ]
+        ]
+    },
+    {
+        "id": "f4e10cb7fbe22ae0",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "alarm",
+        "func": "var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\n\nif (msg.reset === 0) {\n    count = 1; // Reset count if msg.reset is 0\n    context.set(\"count\", count);\n    return null; // Don't send message when resetting\n} else {\n    var status = (count % 2 === 1) \n        ? \"alarm\" + count            // Odd count\n        : \"alarm\" + (count-1) + \"_\";     // Even count\n\n    var newMsg = {\n        payload: { status: status },\n        topic: topic\n    };\n\n    count++; // Increment for next time\n    context.set(\"count\", count);\n    return newMsg;\n}\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 140,
+        "wires": [
+            [
+                "3da0aa55024341aa"
+            ]
+        ]
+    },
+    {
+        "id": "7ad45fef7eb93029",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt/mic/demo1/a2",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "mqtt/mic/demo1/a2",
+        "payloadType": "str",
+        "x": 900,
+        "y": 300,
+        "wires": [
+            [
+                "3a939f4aa1e0e2a5"
+            ]
+        ]
+    },
+    {
+        "id": "97465e346dc44656",
+        "type": "inject",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt/mic/demo1/a3",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "5",
+        "topic": "",
+        "payload": "mqtt/mic/demo1/a3",
+        "payloadType": "str",
+        "x": 900,
+        "y": 340,
+        "wires": [
+            [
+                "3a17b8d6d36cfcbf"
+            ]
+        ]
+    },
+    {
+        "id": "3a939f4aa1e0e2a5",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt",
+        "func": "// var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    var broker = 0;\n    var modbus = 0;\n    var mac_id = 'aaabbbccc'\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    }; \n    return newMsg; \n\n} else {\n    var broker = 1;\n    var modbus = 1;\n    var mac_id = 'aaabbbccc'\n\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    };\n    return newMsg; \n}\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 300,
+        "wires": [
+            [
+                "81d49ee9c0b20a5e"
+            ]
+        ]
+    },
+    {
+        "id": "3a17b8d6d36cfcbf",
+        "type": "function",
+        "z": "f6f2187d.f17ca8",
+        "name": "mqtt",
+        "func": "// var count = context.get(\"count\") || 1;\nvar topic = msg.payload;\nif (msg.reset === 0) {\n    var broker = 0;\n    var modbus = 0;\n    var mac_id = 'aaabbbccc'\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    }; \n    return newMsg; \n\n} else {\n    var broker = 1;\n    var modbus = 1;\n    var mac_id = 'aaabbbccc'\n\n    var newMsg = {\n        payload: {broker,modbus,mac_id},\n        topic: topic\n    };\n    return newMsg; \n}\n\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1130,
+        "y": 340,
+        "wires": [
+            [
+                "81d49ee9c0b20a5e"
+            ]
+        ]
+    },
+    {
+        "id": "6c3de2961f80f7fa",
+        "type": "mqtt-broker",
+        "name": "",
+        "broker": "192.168.1.30",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    }
+]
