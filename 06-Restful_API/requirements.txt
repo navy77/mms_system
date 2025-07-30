@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+alembic
+python-dotenv
+clickhouse-connect ==0.8.18
