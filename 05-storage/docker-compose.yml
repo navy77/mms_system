@@ -35,6 +35,7 @@ services:
       - type: bind
         source: ./config_replica1.xml
         target: /etc/clickhouse-server/config.xml
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
   clickhouse2:
     image: clickhouse/clickhouse-server:25.6
