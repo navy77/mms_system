@@ -302,7 +302,7 @@ class KafkaOperations:
                         results.append(result)
                     else:
                         # get data from min_offset to current_offset
-                        result = self.kafka_consumer(kafka_topic, kafka_partition, previous_offset, current_offset - 1)
+                        result = self.kafka_consumer(kafka_topic, kafka_partition, min_offset, current_offset - 1)
                         results.append(result)
                 else:
                     self.logger.warning(f"No new data for topic {kafka_topic}, partition {kafka_partition} in the specified offset range.")
@@ -528,6 +528,7 @@ class AirflowLogic:
                     df.drop(columns=['combine_2','combine_1','group_index','judge','timestamp'],inplace=True)
 
                 df.to_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet',index=False)
+                df.to_csv(f'{self.location}calculate1.csv',index=False)
                 return df
             else:
                 self.logger.error(f"Error processing calculate1 data empty: {e}")

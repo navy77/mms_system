@@ -46,14 +46,6 @@ def call_calculate_3():
     cal_3 = AirflowLogic(data_type=data_type,project_id=project_id)
     cal_3 = cal_3.calculate_3()
 
-def call_calculate_status():
-    cal_status = AirflowLogic(data_type=data_type,project_id=project_id)
-    cal_status = cal_status.calculate_status()
-
-def call_calculate_alarm():
-    cal_alarm = AirflowLogic(data_type=data_type,project_id=project_id)
-    cal_alarm = cal_alarm.calculate_alarm()
-
 def call_record_database():
     record_db = AirflowLogic(data_type=data_type,project_id=project_id)
     record_db = record_db.record_database()
