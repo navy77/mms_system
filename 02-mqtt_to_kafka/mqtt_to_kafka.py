@@ -9,6 +9,8 @@ import logging
 import sys
 from concurrent.futures import ThreadPoolExecutor
 import time
+from datetime import datetime
+import pytz
 
 class MqttToKafka:
     def __init__(self):
@@ -99,7 +101,8 @@ class MqttToKafka:
                     msg_topic_type = msg_topic_type_sp[0] + msg_topic_type_sp[1] + msg_topic_type_sp[2]
                     k_topic = f'k_{msg_topic_type}'
                     k_msg_payload = json.loads(data.decode())
-                    k_msg = {"topic": str(topic), **k_msg_payload}
+                    current_time = datetime.now(pytz.timezone("Asia/Bangkok")).strftime("%Y-%m-%d %H:%M:%S")
+                    k_msg = {"topic": str(topic),"ts": current_time, **k_msg_payload}
                     k_process = msg_topic_type_sp[2]
 
                     message = json.dumps(k_msg).encode('utf-8')
