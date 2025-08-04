@@ -10,7 +10,7 @@ def get_data_all(div:str,process:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM data{div}{process} WHERE event_time BETWEEN '{start}' AND '{end}' ORDER BY event_time DESC"
+        query = f"SELECT * FROM data{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -25,7 +25,7 @@ def get_data_all_by_date(div:str,process:str,start_date:str,end_date:str):
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
-        query = f"SELECT * FROM data{div}{process} WHERE event_time BETWEEN '{start}' AND '{end}' ORDER BY event_time DESC"
+        query = f"SELECT * FROM data{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -41,7 +41,7 @@ def get_data_all_by_mc(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND event_time BETWEEN '{start}' AND '{end}'ORDER BY event_time DESC"
+        query = f"SELECT * FROM data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -56,7 +56,7 @@ def get_data_all_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:s
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
-        query = f"SELECT * FROM data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND event_time BETWEEN '{start}' AND '{end}' ORDER BY event_time DESC"
+        query = f"SELECT * FROM data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows

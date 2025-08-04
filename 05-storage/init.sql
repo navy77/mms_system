@@ -1,6 +1,7 @@
 CREATE DATABASE iot_db ON CLUSTER replicated_cluster;
 
 CREATE TABLE iot_db.datamicdemo1_raw ON CLUSTER replicated_cluster (
+ts DateTime,
 topic String,
 lot String,
 data1 UInt32,
@@ -23,7 +24,8 @@ kafka_format = 'JSONEachRow',
 kafka_num_consumers = 1;
 
 CREATE TABLE iot_db.datamicdemo1 ON CLUSTER replicated_cluster(
-event_time DateTime('Asia/Bangkok') DEFAULT now(),
+db_time DateTime('Asia/Bangkok') DEFAULT now(),
+ts DateTime,
 topic String,
 lot String,
 data1 UInt32,
@@ -38,13 +40,14 @@ data9 UInt32,
 data10 UInt32
 )
 ENGINE = ReplicatedMergeTree( '/clickhouse/tables/{shard}/iot_db/datamicdemo1','{replica}')
-ORDER BY event_time;
+ORDER BY ts;
 
 CREATE MATERIALIZED VIEW iot_db.mv_datamicdemo1 ON CLUSTER replicated_cluster
 TO iot_db.datamicdemo1 AS
 SELECT * FROM iot_db.datamicdemo1_raw;
 
 CREATE TABLE iot_db.statusmicdemo1_raw ON CLUSTER replicated_cluster (
+ts DateTime,
 topic String,
 status String )
 ENGINE = Kafka
@@ -56,17 +59,19 @@ kafka_format = 'JSONEachRow',
 kafka_num_consumers = 1;
 
 CREATE TABLE iot_db.statusmicdemo1 ON CLUSTER replicated_cluster(
-event_time DateTime('Asia/Bangkok') DEFAULT now(),
+db_time DateTime('Asia/Bangkok') DEFAULT now(),
+ts DateTime,
 topic String,
 status String)
 ENGINE = ReplicatedMergeTree( '/clickhouse/tables/{shard}/iot_db/statusmicdemo1','{replica}')
-ORDER BY event_time;
+ORDER BY ts;
 
 CREATE MATERIALIZED VIEW iot_db.mv_statusmicdemo1 ON CLUSTER replicated_cluster
 TO iot_db.statusmicdemo1 AS
 SELECT * FROM iot_db.statusmicdemo1_raw;
 
 CREATE TABLE iot_db.alarmmicdemo1_raw ON CLUSTER replicated_cluster (
+ts DateTime,
 topic String,
 status String )
 ENGINE = Kafka
@@ -78,17 +83,19 @@ kafka_format = 'JSONEachRow',
 kafka_num_consumers = 1;
 
 CREATE TABLE iot_db.alarmmicdemo1 ON CLUSTER replicated_cluster(
-event_time DateTime('Asia/Bangkok') DEFAULT now(),
+db_time DateTime('Asia/Bangkok') DEFAULT now(),
+ts DateTime,
 topic String,
 status String)
 ENGINE = ReplicatedMergeTree( '/clickhouse/tables/{shard}/iot_db/alarmmicdemo1','{replica}')
-ORDER BY event_time;
+ORDER BY ts;
 
 CREATE MATERIALIZED VIEW iot_db.mv_alarmmicdemo1 ON CLUSTER replicated_cluster
 TO iot_db.alarmmicdemo1 AS
 SELECT * FROM iot_db.alarmmicdemo1_raw;
 
 CREATE TABLE iot_db.mqttmicdemo1_raw ON CLUSTER replicated_cluster (
+ts DateTime,
 topic String,
 broker UInt8,
 modbus UInt8,
@@ -102,13 +109,14 @@ kafka_format = 'JSONEachRow',
 kafka_num_consumers = 1;
 
 CREATE TABLE iot_db.mqttmicdemo1 ON CLUSTER replicated_cluster(
-event_time DateTime('Asia/Bangkok') DEFAULT now(),
+db_time DateTime('Asia/Bangkok') DEFAULT now(),
+ts DateTime,
 topic String,
 broker UInt8,
 modbus UInt8,
 mac_id String)
 ENGINE = ReplicatedMergeTree( '/clickhouse/tables/{shard}/iot_db/mqttmicdemo1','{replica}')
-ORDER BY event_time;
+ORDER BY ts;
 
 CREATE MATERIALIZED VIEW iot_db.mv_mqttmicdemo1 ON CLUSTER replicated_cluster
 TO iot_db.mqttmicdemo1 AS
