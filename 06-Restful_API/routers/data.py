@@ -1,7 +1,7 @@
 from fastapi import APIRouter,HTTPException
 from database import client
 from datetime import datetime
-
+import pandas as pd 
 router = APIRouter()
 ####################### all machine #######################
 # get raw all data this month
@@ -15,13 +15,18 @@ def get_data_all(div:str,process:str):
         column_names = result.column_names
         rows = result.result_rows
         data = [dict(zip(column_names, row)) for row in rows]
-        return data
+        df_data = pd.DataFrame(data)
+        if not df_data.empty:
+            df_data['mc_no'] = df_data['topic'].str.split("/").str[3]
+            return df_data.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
     except:
         raise HTTPException(status_code=404,detail="Item not found")
 
 # get raw all data between date format %Y-%m-%d [2025-09-20]
 @router.get("/{div}/{process}/{start_date}/{end_date}")
-def get_data_all_by_date(div:str,process:str,start_date:str,end_date:str):
+def get_data_by_date(div:str,process:str,start_date:str,end_date:str):
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
@@ -30,14 +35,19 @@ def get_data_all_by_date(div:str,process:str,start_date:str,end_date:str):
         column_names = result.column_names
         rows = result.result_rows
         data = [dict(zip(column_names, row)) for row in rows]
-        return data
+        df_data = pd.DataFrame(data)
+        if not df_data.empty:
+            df_data['mc_no'] = df_data['topic'].str.split("/").str[3]
+            return df_data.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
     except:
         raise HTTPException(status_code=404,detail="Item not found")
 
 ####################### specific machine #######################
 # get raw data by mc this month
 @router.get("/{div}/{process}/{mc}")
-def get_data_all_by_mc(div:str,process:str,mc:str):
+def get_data_by_mc(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -46,13 +56,18 @@ def get_data_all_by_mc(div:str,process:str,mc:str):
         column_names = result.column_names
         rows = result.result_rows
         data = [dict(zip(column_names, row)) for row in rows]
-        return data
+        df_data = pd.DataFrame(data)
+        if not df_data.empty:
+            df_data['mc_no'] = df_data['topic'].str.split("/").str[3]
+            return df_data.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
     except:
         raise HTTPException(status_code=404,detail="Item not found")
 
 # get raw data by mc between date format %Y-%m-%d [2025-09-20]
 @router.get("/{div}/{process}/{mc}/{start_date}/{end_date}")
-def get_data_all_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:str):
+def get_data_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:str):
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
@@ -61,7 +76,11 @@ def get_data_all_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:s
         column_names = result.column_names
         rows = result.result_rows
         data = [dict(zip(column_names, row)) for row in rows]
-        return data
+        df_data = pd.DataFrame(data)
+        if not df_data.empty:
+            df_data['mc_no'] = df_data['topic'].str.split("/").str[3]
+            return df_data.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
     except:
         raise HTTPException(status_code=404,detail="Item not found")
-    

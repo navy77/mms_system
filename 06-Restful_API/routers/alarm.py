@@ -1,5 +1,5 @@
 from fastapi import APIRouter,HTTPException
-from database import client,conn_postgres
+from database import client
 from datetime import datetime
 import pandas as pd 
 import pytz
@@ -14,22 +14,22 @@ def get_alarm_all(div:str,process:str):
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
-        if result.result_rows:
-            column_names = result.column_names
-            rows = result.result_rows
-            alarm = [dict(zip(column_names, row)) for row in rows]
-            df = pd.DataFrame(alarm)
-            if not df.empty:
-                df_alarm = calculate_alarm(df)
-                return df_alarm.to_dict(orient="records")
-            
-        else: raise HTTPException(alarm_code=500,detail="No data found")
+        column_names = result.column_names
+        rows = result.result_rows
+        alarm = [dict(zip(column_names, row)) for row in rows]
+        df = pd.DataFrame(alarm)
+        if not df.empty:
+            df_alarm = calculate_alarm(df)
+            return df_alarm.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
     except  Exception as e:
-        raise HTTPException(status_code=500, detail="No data found")
+        print(f"Error fetching alarm data: {e}")
+        raise HTTPException(status_code=400, detail="Item not found")
 
 # get raw all alarm between date format %Y-%m-%d [2025-09-20]
 @router.get("/{div}/{process}/{start_date}/{end_date}")
-def get_alarm_all_by_date(div:str,process:str,start_date:str,end_date:str):
+def get_alarm_by_date(div:str,process:str,start_date:str,end_date:str):
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
@@ -39,41 +39,40 @@ def get_alarm_all_by_date(div:str,process:str,start_date:str,end_date:str):
         rows = result.result_rows
         alarm = [dict(zip(column_names, row)) for row in rows]
         df = pd.DataFrame(alarm)
-        if not df.empty():
-            df_alarm = calculate_alarm(df)
-            return df_alarm.to_dict(orient="records")
-        else: print("not data")
-    except:
-        raise HTTPException(alarm_code=404,detail="Item not found")
-
-####################### specific machine #######################
-# get raw alarm by mc this month
-@router.get("/{div}/{process}/{mc}")
-def get_alarm_all_by_mc(div:str,process:str,mc:str):
-    try:
-        start = datetime.now().strftime("%Y-%m-01 07:00:00")
-        end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
-        try:
-            result = client.query(query)
-            column_names = result.column_names
-            rows = result.result_rows
-            alarm = [dict(zip(column_names, row)) for row in rows]
-            df = pd.DataFrame(alarm)
-        except:
-            raise HTTPException(alarm_code=404,detail="Item not found")
-  
         if not df.empty:
             df_alarm = calculate_alarm(df)
             return df_alarm.to_dict(orient="records")
         else:
-            return {"Item not found"}
-    except:
-        raise HTTPException(alarm_code=404,detail="Item not found")
+            raise HTTPException(status_code=400, detail="Item not found")
+    except  Exception as e:
+        print(f"Error fetching alarm data: {e}")
+        raise HTTPException(status_code=400, detail="Item not found")
+
+####################### specific machine #######################
+# get raw alarm by mc this month
+@router.get("/{div}/{process}/{mc}")
+def get_alarm_by_mc(div:str,process:str,mc:str):
+    try:
+        start = datetime.now().strftime("%Y-%m-01 07:00:00")
+        end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
+        result = client.query(query)
+        column_names = result.column_names
+        rows = result.result_rows
+        alarm = [dict(zip(column_names, row)) for row in rows]
+        df = pd.DataFrame(alarm)
+        if not df.empty:
+            df_alarm = calculate_alarm(df)
+            return df_alarm.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
+    except  Exception as e:
+        print(f"Error fetching alarm data: {e}")
+        raise HTTPException(status_code=400, detail="Item not found")
 
 # get raw alarm by mc between date format %Y-%m-%d [2025-09-20]
 @router.get("/{div}/{process}/{mc}/{start_date}/{end_date}")
-def get_alarm_all_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:str):
+def get_alarm_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:str):
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
@@ -83,40 +82,14 @@ def get_alarm_all_by_mc_date(div:str,process:str,mc:str,start_date:str,end_date:
         rows = result.result_rows
         alarm = [dict(zip(column_names, row)) for row in rows]
         df = pd.DataFrame(alarm)
-        df_alarm = calculate_alarm(df)
-        return df_alarm.to_dict(orient="records")
-    except:
-        raise HTTPException(alarm_code=404,detail="Item not found")
-    
-def device_status(div,process):
-    try:
-        query = f"SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY topic ORDER BY ts DESC)AS rn FROM iot_db.mqtt{div}{process}) WHERE rn = 1"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        mqtt = [dict(zip(column_names, row)) for row in rows]
-        df_mqtt = pd.DataFrame(mqtt)
-        df_mqtt['mc_no'] = df_mqtt['topic'].str.split("/").str[3]
-        # find all mc from database
-        query_mc_no = f"SELECT mc_no FROM machine_tb WHERE process = '{process}'"
-        conn = conn_postgres
-        df_mc_all = pd.read_sql_query(query_mc_no,conn)
-        df = pd.merge(df_mc_all,df_mqtt,on='mc_no', how='left')
-        df = df.fillna(0)
-        current_time = datetime.now(pytz.timezone("Asia/Bangkok")).strftime('%Y-%m-%d %H:%M:%S')
-        df["current_time"] = current_time
-        df['current_time'] = pd.to_datetime(df['current_time'])
-        df['ts'] = pd.to_datetime(df['ts'])
-        df['ts'] = df['ts'].dt.tz_localize(None)
-        df['diff'] = df["current_time"] - df["ts"]
-        df['diff'] = df['diff'].fillna(pd.Timedelta(-1))
-        df['judge'] = df['diff'].apply(lambda x: 0 if x > pd.Timedelta(minutes=6) else 1)
-        df['device_status'] = df.apply(lambda row: 1 if (row['broker'] == 1) & (row['judge']==1) else 0,axis=1)
-        df.drop(columns=['ts','topic','rn','diff','current_time','judge'],inplace=True)
-
-        return df
-    except Exception as e:
-        raise print(f"Cannot get device status {e}")
+        if not df.empty:
+            df_alarm = calculate_alarm(df)
+            return df_alarm.to_dict(orient="records")
+        else:
+            raise HTTPException(status_code=400, detail="Item not found")
+    except  Exception as e:
+        print(f"Error fetching alarm data: {e}")
+        raise HTTPException(status_code=400, detail="Item not found")
 
 def apply_shift(group):
     result = group["org"].copy()
@@ -186,5 +159,5 @@ def calculate_alarm(df):
         df_final = df_normal
     elif df_normal.empty and not df2.empty:
         df_final = df2
-    df_final.to_csv('df_final.csv',index=False)
     return df_final
+
