@@ -75,7 +75,14 @@ def create_project(div):
         return 0
     
 def dashboard():
-    pass
+    a,b,c,d= st.columns(4)
+    # c, d = st.columns(2)
+
+    a.metric("Total Project", 1, border=True)
+    b.metric("Total Machine", 1000, border=True)
+
+    c.metric("Overall System  %EFF", "100 %", border=True)
+    d.metric("Overall Network  %EFF", "100 %", border=True)
 
 def project_wizzard():
     if "step" not in st.session_state:
@@ -171,7 +178,7 @@ def add_datasource():
     if 'kafka_server' not in st.session_state:
         st.session_state.kafka_server = ''
     if 'db_type' not in st.session_state:
-        st.session_state.db_type = ''
+        st.session_state.db_type = None   
     if 'db_name' not in st.session_state:
         st.session_state.db_name = ''
 
@@ -196,6 +203,8 @@ def add_datasource():
                 if mqtt_server_input != "" and kafka_server_input != "":
                     st.session_state.mqtt_server = mqtt_server_input
                     st.session_state.kafka_server = kafka_server_input
+                    st.session_state.db_name = db_name_input
+                    st.session_state.db_type = db_type_input
                     st.session_state.step = 4
                     st.rerun()
                 else:error_message = 'Please fill Mqtt server or Kafka server'
@@ -426,7 +435,7 @@ def main_layout():
         elif st.session_state.role == "user":
             tab1 = st.tabs(["📊 DASHBOARD"])[0]
             with tab1:
-                pass
+                dashboard()
 
 if __name__ == "__main__":
     dotenv_file = dotenv.find_dotenv()
