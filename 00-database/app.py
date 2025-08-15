@@ -55,6 +55,9 @@ def insert_postgres(query):
     except Exception as e:
         print(f"error insert project to db:{e}")
         return 0
+    finally:
+        cursor.close()
+        conn.close()
 
 def create_project(div):
     try:
@@ -122,7 +125,7 @@ def project_wizzard():
     elif st.session_state.step == 7:
         add_method()
     elif st.session_state.step == 8:
-        final_finish()
+        final_config()
             
 def add_project():
     error_message = None
@@ -505,6 +508,8 @@ def final_config():
                 VALUES(nextval('kafka_tb_kafka_id_seq'::regclass), '{project_id}', '{kafka_type}', 'k_{kafka_type}{div_name}{process_name}', '{kafka_partition}', 0, CURRENT_TIMESTAMP)"
             insert_postgres(query9)
 
+        # call create table
+        create_table(df_params,process_name,db_name)
         st.session_state.clear()
         st.session_state.step = 1
         st.rerun() 
@@ -512,9 +517,64 @@ def final_config():
         st.subheader("⛔Failed")
         print(f"cannot create project:{e}")
 
-def create_table(df_col,):
-    script1 = f""
+def create_table(df,process_name,db_name):
+    script_db = f"""CREATE DATABASE {db_name};"""
+    # status
+    script1 = f"""CREATE TABLE IF NOT EXISTS status_{process_name} (
+        register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device DATETIME,
+        mc_no VARCHAR(20),
+        process VARCHAR(20),
+        mac_id VARCHAR(20),
+        broker FLOAT,
+        modbus FLOAT,
+        device_status FLOAT,
+        status VARCHAR(20));"""
+    # alarm
+    script2 = f"""CREATE TABLE IF NOT EXISTS alarm_{process_name} (
+        register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device DATETIME,
+        mc_no VARCHAR(20),
+        process VARCHAR(20)
+        mac_id VARCHAR(20),
+        broker FLOAT,
+        modbus FLOAT,
+        device_status FLOAT,
+        status VARCHAR(20));"""
+    # data
+    mapping = {
+    "col_string_dfl": "VARCHAR(20)",
+    "col_string": "VARCHAR(20)",
+    "col_float_dfl": "FLOAT",
+    "col_float": "FLOAT"}
 
+    df["SQL_Type"] = df["Datatype"].map(mapping)
+    sql_cols = ",\n  ".join([f"{row.Params} {row.SQL_Type}" for row in df.itertuples(index=False)])
+
+    script3 = f"""CREATE TABLE IF NOT EXISTS data_{process_name} (
+                register_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                timestamp_device DATETIME,
+                {sql_cols}
+            );"""
+    
+    scripts = f"{script1},{script2},{script3}"
+
+    try:
+        conn = connect_postgres()
+        cursor = conn.cursor()
+        # create db
+        # cursor.execute(script_db)
+        for script in scripts:
+            cursor.execute(script)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print(f"error create database/table:{e}")
+    finally:
+        cursor.close()
+        conn.close()
+    
 def config_project():
     pass
 
