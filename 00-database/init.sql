@@ -150,42 +150,42 @@ CREATE TABLE IF NOT EXISTS schedule_tb (
 
 
 -- SQL
-CREATE TABLE   IF NOT EXISTS production_demo1 (
-	  register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
-    timestamp_device DATETIME,
-    mc_no VARCHAR(20),
-    process VARCHAR(20),
-    mac_id VARCHAR(20),
-    lot VARCHAR(20),
-    model VARCHAR(20),
-    broker FLOAT,
-    modbus FLOAT,
-    device_status FLOAT,
-    data1 FLOAT
-);
+-- CREATE TABLE   IF NOT EXISTS production_demo1 (
+-- 	  register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp_device DATETIME,
+--     mc_no VARCHAR(20),
+--     process VARCHAR(20),
+--     mac_id VARCHAR(20),
+--     lot VARCHAR(20),
+--     model VARCHAR(20),
+--     broker FLOAT,
+--     modbus FLOAT,
+--     device_status FLOAT,
+--     data1 FLOAT
+-- );
 
 
-CREATE TABLE  IF NOT EXISTS status_demo1 (
-	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
-    timestamp_device DATETIME,
-    mc_no VARCHAR(20),
-    process VARCHAR(20),
-    mac_id VARCHAR(20),
-    broker FLOAT,
-    modbus FLOAT,
-    device_status FLOAT,
-	  status VARCHAR(20)
-);
+-- CREATE TABLE  IF NOT EXISTS status_demo1 (
+-- 	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp_device DATETIME,
+--     mc_no VARCHAR(20),
+--     process VARCHAR(20),
+--     mac_id VARCHAR(20),
+--     broker FLOAT,
+--     modbus FLOAT,
+--     device_status FLOAT,
+-- 	  status VARCHAR(20)
+-- );
 
 
-CREATE TABLE IF NOT EXISTS alarm_demo1 (
-	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
-    timestamp_device DATETIME,
-    mc_no VARCHAR(20),
-    process VARCHAR(20),
-    mac_id VARCHAR(20),
-    broker FLOAT,
-    modbus FLOAT,
-    device_status FLOAT,
-	   status VARCHAR(20)
-);
+-- CREATE TABLE IF NOT EXISTS alarm_demo1 (
+-- 	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp_device DATETIME,
+--     mc_no VARCHAR(20),
+--     process VARCHAR(20),
+--     mac_id VARCHAR(20),
+--     broker FLOAT,
+--     modbus FLOAT,
+--     device_status FLOAT,
+-- 	   status VARCHAR(20)
+-- );

@@ -7,7 +7,6 @@ import psycopg2
 import warnings
 import time
 from datetime import datetime
-
 warnings.filterwarnings('ignore')
 
 def connect_postgres():
@@ -120,13 +119,13 @@ def project_wizzard():
         add_params()
     # STEP 6
     elif st.session_state.step == 6:
-        add_schedule()
+        add_method()
     # STEP 7
     elif st.session_state.step == 7:
-        add_method()
-    elif st.session_state.step == 8:
-        final_config()
-            
+        add_schedule()
+    # elif st.session_state.step == 8:
+    #     error_message = final_config() # create database/table
+
 def add_project():
     error_message = None
     if 'div_name' not in st.session_state:
@@ -145,13 +144,13 @@ def add_project():
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
-            back = st.form_submit_button("⬅️ Back")
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
             if back:
                 st.session_state.step = 1
                 st.rerun()
 
         with col3:
-            next_btn = st.form_submit_button("Next ➡️")
+            next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
                 if div_name_input and process_name_input:
                     result = check_project(div_name_input, process_name_input)
@@ -193,6 +192,15 @@ def add_datasource():
         st.session_state.db_type = None   
     if 'db_name' not in st.session_state:
         st.session_state.db_name = ''
+    if 'db_server' not in st.session_state:
+        st.session_state.db_server = ''
+    if 'db_port' not in st.session_state:
+        st.session_state.db_port = ''
+    if 'db_user' not in st.session_state:
+        st.session_state.db_user = ''
+    if 'db_password' not in st.session_state:
+        st.session_state.db_password = ''
+
 
     with st.form("step3_form", clear_on_submit=False):
         st.subheader("Step 3: Data source")
@@ -204,22 +212,30 @@ def add_datasource():
             options = ["Postgres SQL (free)", "Microsoft SQL server"]
             db_type_index = st.session_state.db_type if st.session_state.db_type is not None else 0
             db_type_input = st.radio("Database type",options,index=db_type_index)
+            db_server_input = st.text_input("Database Server",value=st.session_state.db_server).lower()
+            db_port_input = st.text_input("Database Port",value=st.session_state.db_port,placeholder='5434')
+            db_user_input = st.text_input("Database Username",value=st.session_state.db_user,placeholder='postgres')
+            df_password_input = st.text_input("Database Password",value=st.session_state.db_password,type="password",placeholder='postgres')
             db_name_input = st.text_input("Database Name",value=st.session_state.db_name).lower()
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
-            back = st.form_submit_button("⬅️ Back")
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
             if back:
                 st.session_state.step = 2
                 st.rerun()
         with col3:
-            next_btn = st.form_submit_button("Next ➡️")
+            next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
-                if mqtt_server_input != "" and kafka_server_input != "" and db_name_input !="":
+                if mqtt_server_input != "" and kafka_server_input != "" and db_name_input !="" and db_server_input !="":
                     st.session_state.mqtt_server = mqtt_server_input
                     st.session_state.kafka_server = kafka_server_input
                     st.session_state.kafka_partition = kafka_partition
+                    st.session_state.db_server = db_server_input
                     st.session_state.db_name = db_name_input
+                    st.session_state.db_port = db_port_input
+                    st.session_state.db_user = db_user_input
+                    st.session_state.db_password = df_password_input
                     st.session_state.db_type = options.index(db_type_input)
                     st.session_state.step = 4
                     st.rerun()
@@ -263,12 +279,12 @@ def add_machine():
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
-            back = st.form_submit_button("⬅️ Back")
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
             if back:
                 st.session_state.step = 3
                 st.rerun()
         with col3:
-            next_btn = st.form_submit_button("Next ➡️")
+            next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
                 if machines_str !="":
                     st.session_state.step = 5
@@ -324,18 +340,68 @@ def add_params():
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
-            back = st.form_submit_button("⬅️ Back")
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
             if back:
                 st.session_state.step = 4
                 st.rerun()
 
         with col3:
-            next_btn = st.form_submit_button("Next ➡️")
+            next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
-                st.session_state.step = 6
-                st.rerun()
+                if st.session_state.params_list !=[]:
+                    st.session_state.step = 6
+                    st.rerun()
+                else:
+                    error_message = "Please input parameter"
 
         # Error message
+        if error_message:
+            st.error(error_message, icon="❌")
+            time.sleep(1)
+            st.rerun()
+
+def add_method():
+    error_message = None
+    if 'calculate' not in st.session_state:
+        st.session_state.calculate = ''
+    if 'factor' not in st.session_state:
+        st.session_state.factor = ''
+
+    with st.form("step6_form", clear_on_submit=False):
+        st.subheader("Step 6: Calculation Method")
+        col1, col2 = st.columns(2)
+        with col1:
+            calculate_select = st.selectbox('Select calculate method',('Group data by factor','All data record','Group data by factor && Combine with external data'),key='calculate_select')
+            calculate_dict = {
+                "Group data by factor":1,
+                "All data record":2,
+                "Group data by factor && Combine with external data":3
+            }
+            calculate_select_value = calculate_dict.get(calculate_select)
+            
+            df = pd.DataFrame(st.session_state.params_list) 
+            if calculate_select_value == 1 or calculate_select_value == 3:
+                if len(df[df["DataType"] == "col_string"]) > 0:
+                    df = df[df["DataType"] == "col_string"]
+                    factor = df["Params"].tolist()
+                    calculate_factor = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
+                    st.session_state.factor = calculate_factor
+
+            st.session_state.calculate = calculate_select_value
+
+        col1, col2, col3 = st.columns([1, 5, 1])
+        with col1:
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
+            if back:
+                st.session_state.step = 5
+                st.rerun()
+
+        with col3:
+            next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
+            if next_btn:
+                st.session_state.step = 7
+                st.rerun()
+
         if error_message:
             st.error(error_message, icon="❌")
             time.sleep(1)
@@ -351,7 +417,7 @@ def add_schedule():
         st.session_state.schedule_alarm = ''
 
     with st.form("step6_form", clear_on_submit=False):
-        st.subheader("Step 6: Schedule")
+        st.subheader("Step 7: Schedule")
         col1, col2 = st.columns(2)
         with col1:
             schedule_data = st.selectbox('Select Data Schedule',('every 1 minute','every 5 minute','every 10 minute','every 30 minute', 'every hourly'))
@@ -364,65 +430,24 @@ def add_schedule():
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
-            back = st.form_submit_button("⬅️ Back")
-            if back:
-                st.session_state.step = 5
-                st.rerun()
-
-        with col3:
-            next_btn = st.form_submit_button("Next ➡️")
-            if next_btn:
-                st.session_state.step = 7
-                st.rerun()
-                
-        if error_message:
-            st.error(error_message, icon="❌")
-            time.sleep(1)
-            st.rerun()
-
-def add_method():
-    error_message = None
-    if 'calculate' not in st.session_state:
-        st.session_state.calculate = ''
-    if 'factor' not in st.session_state:
-        st.session_state.factor = ''
-
-    with st.form("step7_form", clear_on_submit=False):
-        st.subheader("Step 7: Calculation Method")
-        col1, col2 = st.columns(2)
-        with col1:
-            calculate_select = st.selectbox('Select calculate method',('Group data by factor','All data record','Group data by factor && Combine with external data'),key='calculate_select')
-            calculate_dict = {
-                "Group data by factor":1,
-                "All data record":2,
-                "Group data by factor && Combine with external data":3
-            }
-            calculate_select_value = calculate_dict.get(calculate_select)
-
-            df = pd.DataFrame(st.session_state.params_list) 
-            df = df[df["DataType"] == "col_string"]
-            factor = df["Params"].tolist()
-
-            if calculate_select_value == 1 or calculate_select_value == 3:
-                calculate_factor = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
-        
-        st.session_state.calculate = calculate_select_value
-        st.session_state.factor = calculate_factor
-
-        col1, col2, col3 = st.columns([1, 5, 1])
-        with col1:
-            back = st.form_submit_button("⬅️ Back")
+            back = st.form_submit_button("⬅️ Back",use_container_width=True)
             if back:
                 st.session_state.step = 6
                 st.rerun()
 
         with col3:
-            next_btn = st.form_submit_button("Finish 🚀")
+            next_btn = st.form_submit_button("Finish 🎉",use_container_width=True)
             if next_btn:
-                final_config()
-                st.rerun()
-                
-        if error_message:
+                error_message = final_config()
+
+        if error_message == 0:
+            st.success("Project install successfully") 
+            time.sleep(1)
+            st.session_state.clear()
+            st.session_state.step = 1
+            st.rerun()
+
+        elif error_message !="" and error_message != None:
             st.error(error_message, icon="❌")
             time.sleep(1)
             st.rerun()
@@ -508,73 +533,99 @@ def final_config():
                 VALUES(nextval('kafka_tb_kafka_id_seq'::regclass), '{project_id}', '{kafka_type}', 'k_{kafka_type}{div_name}{process_name}', '{kafka_partition}', 0, CURRENT_TIMESTAMP)"
             insert_postgres(query9)
 
-        # call create table
-        create_table(df_params,process_name,db_name)
-        st.session_state.clear()
-        st.session_state.step = 1
-        st.rerun() 
-    except Exception as e:
-        st.subheader("⛔Failed")
-        print(f"cannot create project:{e}")
+        # create database
+        create_db_postgres(db_name)
+        # create table
+        err_create_tb = create_table_postgres(df_params,process_name,db_name)
 
-def create_table(df,process_name,db_name):
-    script_db = f"""CREATE DATABASE {db_name};"""
+        error_message = err_create_tb
+        if error_message:
+            return error_message
+        else:
+            return 0 # ok
+
+    except Exception as e:
+        print(f"cannot create project:{e}")
+        error_message = f"cannot create project:{e}"
+        return error_message
+
+def create_db_postgres(db_name):
+    script_db = f"""CREATE SCHEMA IF NOT EXISTS {db_name};"""
+    try:
+        conn = connect_postgres()
+        conn.autocommit = True
+        cursor = conn.cursor()
+        # create db
+        cursor.execute(script_db)
+    except Exception as e:
+        print(f"error create database:{e}")
+        error_message = f"error create database:{e}"
+        return error_message
+    finally:
+        cursor.close()
+        conn.close()
+
+def create_table_postgres(df,process_name,db_name):
     # status
-    script1 = f"""CREATE TABLE IF NOT EXISTS status_{process_name} (
-        register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
-        timestamp_device DATETIME,
+    script1 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.status_{process_name} (
+        register_at TIMESTAMP  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device TIMESTAMP,
         mc_no VARCHAR(20),
         process VARCHAR(20),
         mac_id VARCHAR(20),
         broker FLOAT,
         modbus FLOAT,
         device_status FLOAT,
-        status VARCHAR(20));"""
+        status VARCHAR(20));
+        """
     # alarm
-    script2 = f"""CREATE TABLE IF NOT EXISTS alarm_{process_name} (
-        register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
-        timestamp_device DATETIME,
+    script2 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.alarm_{process_name} (
+        register_at TIMESTAMP  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device TIMESTAMP,
         mc_no VARCHAR(20),
-        process VARCHAR(20)
+        process VARCHAR(20),
         mac_id VARCHAR(20),
         broker FLOAT,
         modbus FLOAT,
         device_status FLOAT,
-        status VARCHAR(20));"""
+        status VARCHAR(20));
+        """
     # data
     mapping = {
     "col_string_dfl": "VARCHAR(20)",
     "col_string": "VARCHAR(20)",
     "col_float_dfl": "FLOAT",
     "col_float": "FLOAT"}
+    df["SQL_Type"] = df["DataType"].map(mapping)
 
-    df["SQL_Type"] = df["Datatype"].map(mapping)
     sql_cols = ",\n  ".join([f"{row.Params} {row.SQL_Type}" for row in df.itertuples(index=False)])
 
-    script3 = f"""CREATE TABLE IF NOT EXISTS data_{process_name} (
-                register_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                timestamp_device DATETIME,
+    script3 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.data_{process_name} (
+                register_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                timestamp_device TIMESTAMP,
                 {sql_cols}
-            );"""
-    
-    scripts = f"{script1},{script2},{script3}"
-
+            );
+            """
+    scripts = f"{script1}{script2}{script3}"
     try:
         conn = connect_postgres()
+        # conn.autocommit = True
         cursor = conn.cursor()
-        # create db
-        # cursor.execute(script_db)
-        for script in scripts:
-            cursor.execute(script)
+        cursor.execute(scripts)
         conn.commit()
         cursor.close()
         conn.close()
     except Exception as e:
-        print(f"error create database/table:{e}")
+        print(f"error create table:{e}")
+        error_message = f"error create table:{e}"
+        return error_message
     finally:
         cursor.close()
         conn.close()
-    
+   
 def config_project():
     pass
 
