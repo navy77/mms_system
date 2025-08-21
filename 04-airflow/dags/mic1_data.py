@@ -1,5 +1,5 @@
 from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.operators.python import PythonOperator,BranchPythonOperator
 from datetime import datetime,timedelta
 from airflow.models import Variable
 from airflow.utils.dates import days_ago
@@ -7,10 +7,9 @@ from airflow.operators.empty import EmptyOperator
 from scripts.utils import AirflowLogic,AlertMsg
 
 
-schedule_var = Variable.get("schedule_var", default_var="@hourly")
-
-project_id="mic01"
-data_type = "alarm"
+schedule_var ="*/5 * * * *"
+project_id ="mic1"
+data_type = "data"
 dag_id = f"{project_id}-{data_type}"
 
 def call_alert(context):
@@ -118,9 +117,28 @@ with DAG(
     )
 
     # Task : 
-    calculate_alarm = PythonOperator(
-        task_id="calculate_status",
-        python_callable = call_calculate_alarm,
+    select_calculate_no = BranchPythonOperator(
+        task_id='select_calculate_no',
+        python_callable = call_calculate_no,
+        op_kwargs={
+            'project_id': project_id,
+            'data_type': data_type
+        },
+        provide_context=True
+    )
+
+    calculate_1 = PythonOperator(
+        task_id="calculate_1",
+        python_callable = call_calculate_1,
+        op_kwargs={
+            'project_id': project_id,
+            'data_type': data_type
+        }
+    )
+
+    calculate_2 = PythonOperator(
+        task_id="calculate_2",
+        python_callable = call_calculate_2,
         op_kwargs={
             'project_id': project_id,
             'data_type': data_type
@@ -135,6 +153,10 @@ with DAG(
             'project_id': project_id,
             'data_type': data_type
         }
+    )
+
+    calculate_3 = EmptyOperator(
+        task_id="calculate_3",
     )
 
     update_kafka_offset = PythonOperator(
@@ -156,4 +178,9 @@ with DAG(
     )
 
     # dag flow
-    project_params >> kafka_params  >> kafka_consume >> calculate_alarm >> record_database >> update_kafka_offset >> delete_parquet
+    project_params >> kafka_params  >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]
+    
+    calculate_1 >> record_database >> update_kafka_offset >> delete_parquet
+    calculate_2 >> record_database >> update_kafka_offset >> delete_parquet
+    calculate_3 >> record_database >> update_kafka_offset >> delete_parquet
+    

@@ -7,10 +7,9 @@ from airflow.operators.empty import EmptyOperator
 from scripts.utils import AirflowLogic,AlertMsg
 
 
-schedule_var = Variable.get("schedule_var", default_var="@hourly")
-
-project_id="mic01"
-data_type = "status"
+schedule_var ="@hourly"
+project_id ="mic01"
+data_type = "alarm"
 dag_id = f"{project_id}-{data_type}"
 
 def call_alert(context):
@@ -118,9 +117,9 @@ with DAG(
     )
 
     # Task : 
-    calculate_status = PythonOperator(
+    calculate_alarm = PythonOperator(
         task_id="calculate_status",
-        python_callable = call_calculate_status,
+        python_callable = call_calculate_alarm,
         op_kwargs={
             'project_id': project_id,
             'data_type': data_type
@@ -156,4 +155,4 @@ with DAG(
     )
 
     # dag flow
-    project_params >> kafka_params  >> kafka_consume >> calculate_status >> record_database >> update_kafka_offset >> delete_parquet
+    project_params >> kafka_params  >> kafka_consume >> calculate_alarm >> record_database >> update_kafka_offset >> delete_parquet

@@ -12,6 +12,10 @@ CREATE TABLE IF NOT EXISTS project_tb (
 CREATE TABLE IF NOT EXISTS record_tb (
     record_id SERIAL PRIMARY KEY,
     project_id VARCHAR(20),
+    db_server VARCHAR(20),
+    db_port VARCHAR(5),
+    db_user VARCHAR(20),
+    db_password VARCHAR(20),
     db_name VARCHAR(20),
     db_type VARCHAR(1),
     data_type VARCHAR(20),
@@ -57,13 +61,13 @@ CREATE TABLE IF NOT EXISTS external_tb (
     FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS external_col_tb (
-    external_col_id SERIAL PRIMARY KEY,
-    project_id VARCHAR(20),
-    external_col VARCHAR(20),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
-);
+-- CREATE TABLE IF NOT EXISTS external_col_tb (
+--     external_col_id SERIAL PRIMARY KEY,
+--     project_id VARCHAR(20),
+--     external_col VARCHAR(20),
+--     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+--     FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
+-- );
 
 CREATE TABLE IF NOT EXISTS calculate_tb (
     calculate_id SERIAL PRIMARY KEY,
