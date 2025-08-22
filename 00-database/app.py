@@ -1,5 +1,6 @@
 import streamlit as st
 import os
+from dotenv import load_dotenv,set_key
 import dotenv
 import subprocess
 import pandas as pd
@@ -10,7 +11,7 @@ from datetime import datetime
 import paho.mqtt.client as mqtt
 from confluent_kafka import Consumer
 import pymssql
-
+from pathlib import Path
 from clickhouse_connect import get_client
 
 warnings.filterwarnings('ignore')
@@ -60,6 +61,23 @@ def check_project(div,process):
             return 2
     except:
         return 3
+
+def check_partition(partition):
+    conn = connect_postgres()
+    query = f"select kafka_partition from kafka_tb"
+    try:
+        df = execute_query(query,conn)
+        if df.empty:
+            return 1
+        else:
+            df = df.drop_duplicates()
+            partition_list = df['kafka_partition'].tolist()
+            if partition in partition_list:
+                return 0
+            else:
+                return 1
+    except:
+        return 0
 
 def insert_postgres(query):
     try:
@@ -146,7 +164,22 @@ def dashboard():
 
         g.metric("Overall System  %EFF", "100 %", border=True)
         h.metric("Overall Network  %EFF", "100 %", border=True) 
-        
+
+def restart_container(container_name):
+    try:
+        result = subprocess.run(
+            ["docker", "restart", container_name], 
+            capture_output=True, 
+            text=True,
+        )
+        if result.returncode == 0:
+            st.success(f"Successfully restarted {container_name}!")
+        else:
+            st.error(f"Failed to restart {container_name}: {result.stderr}")
+
+    except subprocess.CalledProcessError as e:
+        st.error(f"Failed to restart Telegraf: {e.stderr}")
+
 def project_wizzard():
     if "step" not in st.session_state:
         st.session_state.step = 1
@@ -274,7 +307,8 @@ def add_datasource():
             if kafka_check:
                 conn_kafka(kafka_server_input)
 
-            kafka_partition = st.number_input("kafka partition",min_value=0,max_value=4,step=1,value=st.session_state.kafka_partition)
+            kafka_partition = st.number_input("kafka partition",min_value=0,max_value=9,step=1,value=st.session_state.kafka_partition)
+            ck_partition = check_partition(kafka_partition)
             options = ["Postgres SQL (free)", "Microsoft SQL server"]
             db_type_index = st.session_state.db_type if st.session_state.db_type is not None else 0
             db_type_input = st.radio("Database type",options,index=db_type_index)
@@ -293,7 +327,7 @@ def add_datasource():
         with col3:
             next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
-                if mqtt_server_input != "" and kafka_server_input != "" and db_name_input !="" and db_server_input !="":
+                if mqtt_server_input != "" and kafka_server_input != "" and db_name_input !="" and db_server_input !="" and ck_partition == 1:
                     st.session_state.mqtt_server = mqtt_server_input
                     st.session_state.kafka_server = kafka_server_input
                     st.session_state.kafka_partition = kafka_partition
@@ -305,12 +339,12 @@ def add_datasource():
                     st.session_state.db_type = options.index(db_type_input)
                     st.session_state.step = 4
 
-                else:error_message = 'Please fill Mqtt server or Kafka serve or Database name'
-                st.rerun()
-        if error_message:
-            st.error(error_message, icon="❌")
-            time.sleep(1)
-            st.rerun()
+                else:
+                    error_message = 'Please fill Mqtt server or Kafka serve or Database name or Kafka partition duplicate'
+    if error_message:
+        st.error(error_message, icon="❌")
+        time.sleep(1)
+        st.rerun()
 
 def add_machine():
     error_message = None  
@@ -667,11 +701,31 @@ def final_config():
             err_create_tb = create_table_mssql(df_params,process_name,db_server,db_user,db_password,db_name,db_port)
             error_message = err_create_tb
 
+        ###############################################################################
         # create DAG
         create_dag(project_id,schedule_data,schedule_status,schedule_alarm)
+
+        ###############################################################################
         # create clickhouse
         create_clickhouse(div_name,process_name,kafka_server,df_params)
+
         ###############################################################################
+        # create env mqtt_to_kafka
+        dotenv_path = Path('../02-mqtt_to_kafka/.env')
+        load_dotenv(dotenv_path=dotenv_path)
+        
+        set_key(dotenv_path, "MQTT_BROKER", mqtt_server)
+        set_key(dotenv_path, "MQTT_SUB_TOPIC", f"data/{div_name}/#,status/{div_name}/#,alarm/{div_name}/#,mqtt/{div_name}/#")
+        set_key(dotenv_path, "KAFKA_SERVER", f"{kafka_server}:29092,{kafka_server}:39092,{kafka_server}:49092,")
+
+        partition_list = [0,1,2,3,4,5,6,7,8,9]
+        for x in partition_list:
+            if x == kafka_partition:
+                set_key(dotenv_path, f"PARTITION_{x}", process_name)
+                break
+        
+        # restart container
+        restart_container("mqtt_to_kafka")
         # error message
         if error_message:
             return error_message
@@ -854,7 +908,8 @@ def create_dag(project_id,schedule_data,schedule_status,schedule_alarm):
     schedule_alarm = schedule_dict.get(schedule_alarm)
 
     # dag data
-    with open("templates\dag01.py", "r") as f:
+    template_data = Path('../04-airflow/templates/dag01.py')
+    with open(template_data, "r") as f:
         lines = f.readlines()
         for i, line in enumerate(lines):
             if line.strip().startswith("project_id ="):
@@ -864,11 +919,14 @@ def create_dag(project_id,schedule_data,schedule_status,schedule_alarm):
             if line.strip().startswith("schedule_var ="):
                 lines[i] = f'schedule_var ="{schedule_data}"\n'
                 break
-    data_path = f"dags\{project_id}_data.py"
+
+    data_path = Path(f'../04-airflow/dags/{project_id}_data.py')        
     with open(data_path, "w") as f:
         f.writelines(lines)
+
     # dag status
-    with open("templates\dag02.py", "r") as f:
+    template_status = Path('../04-airflow/templates/dag02.py')
+    with open(template_status, "r") as f:
         lines = f.readlines()
         for i, line in enumerate(lines):
             if line.strip().startswith("project_id ="):
@@ -878,12 +936,14 @@ def create_dag(project_id,schedule_data,schedule_status,schedule_alarm):
             if line.strip().startswith("schedule_var ="):
                 lines[i] = f'schedule_var ="{schedule_status}"\n'
                 break
-    status_path = f"dags\{project_id}_status.py"
+
+    status_path = Path(f'../04-airflow/dags/{project_id}_status.py')      
     with open(status_path, "w") as f:
         f.writelines(lines)
 
     # dag alarm
-    with open("templates\dag03.py", "r") as f:
+    template_alarm = Path('../04-airflow/templates/dag03.py')
+    with open(template_alarm, "r") as f:
         lines = f.readlines()
         for i, line in enumerate(lines):
             if line.strip().startswith("project_id ="):
@@ -893,7 +953,8 @@ def create_dag(project_id,schedule_data,schedule_status,schedule_alarm):
             if line.strip().startswith("schedule_var ="):
                 lines[i] = f'schedule_var ="{schedule_alarm}"\n'
                 break
-    alarm_path = f"dags\{project_id}_alarm.py"
+
+    alarm_path = Path(f'../04-airflow/dags/{project_id}_alarm.py')      
     with open(alarm_path, "w") as f:
         f.writelines(lines)
 
@@ -1050,9 +1111,6 @@ def conn_kafka(ip):
         st.success("Successfully connected KAFKA Broker")
     except Exception as e:
         st.error("cannot connected KAFKA broker", icon="❌")
-
-def conn_postgres_db(ip,port,database):
-    pass
 
 def edit_project():
     st.subheader("🛠️ Edit Project")

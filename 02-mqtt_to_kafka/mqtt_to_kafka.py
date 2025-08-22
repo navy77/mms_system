@@ -15,8 +15,6 @@ import pytz
 class MqttToKafka:
     def __init__(self):
         dotenv.load_dotenv()
-        self.msg_count = 0
-        self.queue_count = 0
 
         self.mqtt_broker = os.environ["MQTT_BROKER"]
         self.mqtt_port = int(os.environ["MQTT_PORT"])
@@ -24,12 +22,9 @@ class MqttToKafka:
         self.client_id = "mqtt_subscriber"
         self.client = mqtt.Client(self.client_id)
 
-        self.partition_0 = os.environ["PARTITION_0"]
-        self.partition_1 = os.environ["PARTITION_1"]
-        self.partition_2 = os.environ["PARTITION_2"]
-        self.partition_3 = os.environ["PARTITION_3"]
-        self.partition_4 = os.environ["PARTITION_4"]
-
+        self.partition_list = [os.environ["PARTITION_0"],os.environ["PARTITION_1"],os.environ["PARTITION_2"],os.environ["PARTITION_3"],os.environ["PARTITION_4"],
+                               os.environ["PARTITION_5"],os.environ["PARTITION_6"],os.environ["PARTITION_7"],os.environ["PARTITION_8"],os.environ["PARTITION_9"]]
+        
         self.client.max_inflight_messages_set(10000) 
         self.client.max_queued_messages_set(500000)
 
@@ -38,8 +33,6 @@ class MqttToKafka:
         self.client.on_disconnect = self.on_disconnect
         self.client.on_log = self.on_log
         
-        self.kafka_partition_map()
-
         self.kafka_server = os.environ["KAFKA_SERVER"]
         self.producer = Producer({
             'bootstrap.servers': self.kafka_server,
@@ -82,10 +75,6 @@ class MqttToKafka:
             topic = msg.topic
             data = msg.payload
             self.queue.put_nowait((data,topic))
-            self.msg_count += 1
-            
-            # if self.msg_count % 1000 == 0:
-            #     print(f"rcv: {self.msg_count}")
 
         except Exception as e:
             print(f"Error on_message: {e}")
@@ -108,7 +97,9 @@ class MqttToKafka:
                     k_process = msg_topic_type_sp[2]
 
                     message = json.dumps(k_msg).encode('utf-8')
-                    k_partition = self.assign_kafka_partition(k_process)
+                    # find kafka partition
+                    if k_process in self.partition_list:
+                        k_partition = self.partition_list.index(k_process)
                     # produce to kafka
                     self.producer.produce(topic=k_topic, key=k_topic, value=message , partition=k_partition)
                     self.producer.poll(0)
@@ -118,26 +109,6 @@ class MqttToKafka:
                 print(f"Error Kafka producer: {e}")
                 logging.error(f"Error Kafka producer: {e}")
 
-    def kafka_partition_map(self):
-        self.partition_map = {}
-        for p in self.partition_0.split("'"):
-            self.partition_map[p.strip()] = 0
-        for p in self.partition_1.split("'"):
-            self.partition_map[p.strip()] = 1     
-        for p in self.partition_2.split("'"):
-            self.partition_map[p.strip()] = 2
-        for p in self.partition_3.split("'"):
-            self.partition_map[p.strip()] = 3
-        for p in self.partition_4.split("'"):
-            self.partition_map[p.strip()] = 4
-
-    def assign_kafka_partition(self,process):
-        try:
-            return self.partition_map.get(process,None)
-            
-        except Exception as e:
-            print(f"Error assign partition: {e}")
-            logging.error(f"Error assign partition: {e}")  
 
     def on_log(client, userdata, level, buf):
         if level == mqtt.MQTT_LOG_ERR:
