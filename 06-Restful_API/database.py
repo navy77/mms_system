@@ -14,7 +14,6 @@ client = get_client(
     database=os.environ["CLICKHOUSE_DB"]
 )
 
-
 conn_postgres = psycopg2.connect(
                     host=os.environ['POSTGRES_HOST'],
                     database=os.environ['POSTGRES_DB'],

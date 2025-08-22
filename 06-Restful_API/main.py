@@ -4,6 +4,8 @@ from routers.data import data,data_summary,data_csv,data_summary_csv
 from routers.alarm import alarm,alarm_summary,alarm_current,alarm_csv,alarm_summary_csv
 from routers.status import status,status_summary,status_current,status_csv,status_summary_csv
 from routers.device import device,device_csv
+from routers.summary import summary
+
 import logging
 import time
 
@@ -57,6 +59,10 @@ app.include_router(alarm_summary_csv.router,prefix="/alarm_summary_csv",tags=["a
 app.include_router(status_csv.router,prefix="/status_csv",tags=["status_csv"])
 app.include_router(status_summary_csv.router,prefix="/status_summary_csv",tags=["status_summary_csv"])
 app.include_router(device_csv.router,prefix="/mqtt_csv",tags=["device_csv"])
+
+# summary all data
+app.include_router(summary.router,prefix="/summary",tags=["summary"])
+
 
 
 # add origins
