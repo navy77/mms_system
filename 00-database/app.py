@@ -13,6 +13,8 @@ from confluent_kafka import Consumer
 import pymssql
 from pathlib import Path
 from clickhouse_connect import get_client
+import socket
+
 
 warnings.filterwarnings('ignore')
 
@@ -116,7 +118,28 @@ def create_project(div):
         print(f"error insert project to db:{e}")
         return 0
     
-def dashboard():
+@st.fragment(run_every="10s")
+def system_auto_refresh():
+    broker_status = check_port('192.168.0.191',1883)
+    kafka_status1 = check_port('192.168.0.191',29092)
+    kafka_status2 = check_port('192.168.0.191',39092)
+    kafka_status3 = check_port('192.168.0.191',49092)
+    if kafka_status1 or kafka_status2 or kafka_status3:
+        kafka_status = True
+    db_status = check_port('192.168.0.191',9123)
+    api_status = check_port('192.168.0.191',3000)
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        colored_metric("MQTT Broker", "Connected" if broker_status else "Disconnected", broker_status, key="broker_metric")
+    with col2:
+        colored_metric("Kafka", "Connected" if kafka_status else "Disconnected", kafka_status, key="kafka_metric")
+    with col3:
+        colored_metric("Database", "Connected" if db_status else "Disconnected", db_status, key="db_metric")
+    with col4:
+        colored_metric("API", "Connected" if api_status else "Disconnected", api_status, key="api_metric")
+
+# @st.fragment(run_every="10s")
+def project_overview():
     # get total project
     conn = connect_postgres()
     query_project = f"SELECT project_id FROM project_tb"
@@ -128,15 +151,85 @@ def dashboard():
     query_mc = f"SELECT mc_no FROM machine_tb"
     df_machine = execute_query(query_mc,conn)
     machine_qty = len(df_machine)
-    
-    st.subheader("Overall")
-    a,b,c,d= st.columns(4)
-    
-    a.metric("Total Project", f"{project_qty} / 5", border=True)
-    b.metric("Total Machine", f"{machine_qty} / 1000", border=True)
 
-    c.metric("Overall System  %EFF", "100 %", border=True)
-    d.metric("Overall Network  %EFF", "100 %", border=True)
+    # get System %EFF
+    # broker_status = check_port('192.168.0.191',1883)
+    # kafka_status1 = check_port('192.168.0.191',29092)
+    # kafka_status2 = check_port('192.168.0.191',39092)
+    # kafka_status3 = check_port('192.168.0.191',49092)
+    # if kafka_status1 or kafka_status2 or kafka_status3:
+    #     kafka_status = True
+    # db_status = check_port('192.168.0.191',9123)
+    
+    # sys_eff = sum([broker_status,kafka_status,db_status])/3*100
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        colored_metric2("Total Project", f"{project_qty} / 5", key="ttl_project")
+    with col2:
+        colored_metric2("Total Machine", f"{machine_qty} / 1000", key="ttl_machine")
+    with col3:
+        colored_metric2("System  %EFF", f"100 %", key="overall_sys")         
+    with col4:
+        colored_metric2("Network  %EFF", "100 %", key="overall_network")
+
+def check_port(host, port, timeout=2):
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        s.connect((host, port)) 
+        s.close()  
+        return True
+    except (socket.timeout, ConnectionRefusedError, OSError):
+        return False
+
+def colored_metric(label, value, status, key):
+    color = "#b6d7a8" if status == True else "#ea9999" 
+    st.markdown(
+        f"""
+        <div style="
+            background-color: {color};
+            color: black;
+            padding: 10px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+            margin: 10px;
+        ">
+            <h4 style="margin:0;">{label}</h4>
+            <p style="font-size:24px; margin:0;">{value}</p>
+        </div>
+        """,
+        unsafe_allow_html=True)
+
+def colored_metric2(label, value, key):
+    color = "#ffffff"
+    st.markdown(
+        f"""
+        <div style="
+            background-color: {color};
+            color: black;
+            padding: 10px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+            margin: 10px;
+        ">
+            <h4 style="margin:0;">{label}</h4>
+            <p style="font-size:24px; margin:0;">{value}</p>
+        </div>
+        """,
+        unsafe_allow_html=True)
+
+def dashboard():
+    st.subheader("Systems")
+    system_auto_refresh()
+    st.markdown("---")
+    st.subheader("Project Overview")
+    project_overview()
+    ################################################################################
+
+
     #######################################################################################
 
     st.write("---")
@@ -186,37 +279,39 @@ def project_wizzard():
     st.subheader("✨ Installation Project")
 
     # STEP 1
-    if st.session_state.step == 1:
-        with st.form("step1_form", clear_on_submit=False):
-            st.subheader("Step 1: Welcome")
-            st.write("Welcome to the installation Machine Monitoring System [MMS]. Click Next to continue.")
+    col1, col2, col3 = st.columns([1, 5, 1])
+    with col2:
+        if st.session_state.step == 1:
+            with st.form("step1_form", clear_on_submit=False):
+                st.subheader("Step 1: Welcome")
+                st.write("Welcome to the installation Machine Monitoring System [MMS]. Click Next to continue.")
 
-            col1, col2 = st.columns(2)
-            with col1:
-                if st.form_submit_button("Next ➡️"):
-                    st.session_state.step = 2
-                    st.rerun()
-    # STEP 2
-    elif st.session_state.step == 2:
-        add_project()
-    # STEP 3
-    elif st.session_state.step == 3:
-        add_datasource()
-    # STEP 4
-    elif st.session_state.step == 4:
-        add_machine()
-    # STEP 5
-    elif st.session_state.step == 5:
-        add_params()
-    # STEP 6
-    elif st.session_state.step == 6:
-        add_method()
-    # STEP 7
-    elif st.session_state.step == 7:
-        add_external()
-    # STEP 8
-    elif st.session_state.step == 8:
-        add_schedule()
+                col1, col2 = st.columns(2)
+                with col1:
+                    if st.form_submit_button("Next ➡️"):
+                        st.session_state.step = 2
+                        st.rerun()
+        # STEP 2
+        elif st.session_state.step == 2:
+            add_project()
+        # STEP 3
+        elif st.session_state.step == 3:
+            add_datasource()
+        # STEP 4
+        elif st.session_state.step == 4:
+            add_machine()
+        # STEP 5
+        elif st.session_state.step == 5:
+            add_params()
+        # STEP 6
+        elif st.session_state.step == 6:
+            add_method()
+        # STEP 7
+        elif st.session_state.step == 7:
+            add_external()
+        # STEP 8
+        elif st.session_state.step == 8:
+            add_schedule()
 
 def add_project():
     error_message = None
@@ -1118,42 +1213,48 @@ def edit_project():
         st.session_state.edit = 1
     if 'project_id_edit' not in st.session_state:
         st.session_state.project_id_edit = ''
-    # STEP 1
-    if st.session_state.edit == 1:
-        with st.form("edit1_form", clear_on_submit=False):
-            st.subheader("Step 1: Select project")
-            conn = connect_postgres()
-            query_project = "SELECT project_id, div_name, process,mqtt_server,kafka_server FROM project_tb "
-            df_project = execute_query(query_project,conn)
-            df_project_show = st.dataframe(df_project,hide_index=True,use_container_width=True)
+    
+    col1, col2, col3 = st.columns([1, 5, 1])
+    with col2:
+        # STEP 1
+        if st.session_state.edit == 1:
+            with st.form("edit1_form", clear_on_submit=False):
+                st.subheader("Step 1: Select project")
+                conn = connect_postgres()
+                query_project = "SELECT project_id, div_name, process,mqtt_server,kafka_server FROM project_tb "
+                df_project = execute_query(query_project,conn)
+                if len(df_project) == 0:
+                    st.warning("No project found. Please add a project first.", icon="⚠️")
+                else:
+                    df_project_show = st.dataframe(df_project,hide_index=True,use_container_width=True)
 
-            col1,col2 =st.columns(2)
-            with col1:
-                project_option = df_project['project_id'].tolist()
-                project_select = st.selectbox("Please select project",project_option,key='project_select')
-                st.session_state.project_id_edit = project_select
+                    col1,col2 =st.columns(2)
+                    with col1:
+                        project_option = df_project['project_id'].tolist()
+                        project_select = st.selectbox("Please select project",project_option,key='project_select')
+                        st.session_state.project_id_edit = project_select
 
-            col1, col2 = st.columns(2)
-            with col1:
-                if st.form_submit_button("Next ➡️"):
-                    if len(df_project) > 0:
-                        st.session_state.edit = 2
-                        st.rerun()
-    # STEP 2
-    elif st.session_state.edit == 2:
-        edit_machine()
-    # STEP 3
-    elif st.session_state.edit == 3:
-        edit_params()
-    # STEP 4
-    elif st.session_state.edit == 4:
-        edit_method()
-    # STEP 5
-    elif st.session_state.edit == 5:
-        edit_external()
-    # STEP 6
-    elif st.session_state.edit == 6:
-        edit_schedule()
+                col1, col2 = st.columns(2)
+                with col1:
+                    if st.form_submit_button("Next ➡️"):
+                        if len(df_project) > 0:
+                            st.session_state.edit = 2
+                            st.rerun()
+        # STEP 2
+        elif st.session_state.edit == 2:
+            edit_machine()
+        # STEP 3
+        elif st.session_state.edit == 3:
+            edit_params()
+        # STEP 4
+        elif st.session_state.edit == 4:
+            edit_method()
+        # STEP 5
+        elif st.session_state.edit == 5:
+            edit_external()
+        # STEP 6
+        elif st.session_state.edit == 6:
+            edit_schedule()
 
 def edit_machine():
     error_message = None  
@@ -1536,31 +1637,137 @@ def edit_dag(project_id,schedule_data,schedule_status,schedule_alarm):
     with open(alarm_path, "w") as f:
         f.writelines(lines)
 
+def api_prodction_data():
+    st.write("1.1 Get all production by div and process")
+    with st.expander("GET /data/{div}/{process}"):
+        st.write("Request url demo:")
+        st.json({
+            "url": "http://your-api-endpoint/data/your-div/your-process",
+            "method": "GET",})
+        st.write("Response fields:")
+        st.json({
+            "db_time": "2025-09-08T16:31:34+07:00",
+            "ts": "2025-09-08T16:31:33",
+            "topic": "your-mqtt-topic",
+            "mc_no": "machine_01",
+            "param1": "value1",
+            "param2": 123.45,
+            "...": "..."})
+        st.write("Response codes:")
+        st.write("- 200: Successful operation")
+        st.write("- 404: Item not found")
+        st.write("- 500: Internal server error")
+
+    st.write("1.2 Get all production by div, process, start date, and end date")
+    with st.expander("GET /data/{div}/{process}/{start_date}/{end_date}"):
+        st.write("Request url demo:")
+        st.json({
+            "url": "http://your-api-endpoint/data/your-div/your-process/2025-01-01/2025-01-31",
+            "method": "GET",})
+        st.write("Response fields:")
+        st.json({
+            "db_time": "2025-09-08T16:31:34+07:00",
+            "ts": "2025-09-08T16:31:33",
+            "topic": "your-mqtt-topic",
+            "mc_no": "machine_01",
+            "param1": "value1",
+            "param2": 123.45,
+            "...": "..."
+        })
+        st.write("Response codes:")
+        st.write("- 200: Successful operation")
+        st.write("- 404: Item not found")
+        st.write("- 500: Internal server error")
+
+    st.write("1.3 Get all production by div, process, and machine no.")
+    with st.expander("GET /data/{div}/{process}/{mc_no}"):
+        st.write("Request url demo:")
+        st.json({
+            "url": "http://your-api-endpoint/data/your-div/your-process/machine_01",
+            "method": "GET",})
+        st.write("Response fields:")
+        st.json({
+            "db_time": "2025-09-08T16:31:34+07:00",
+            "ts": "2025-09-08T16:31:33",
+            "topic": "your-mqtt-topic",
+            "mc_no": "machine_01",
+            "param1": "value1",
+            "param2": 123.45,
+            "...": "..."
+        })
+        st.write("Response codes:")
+        st.write("- 200: Successful operation")
+        st.write("- 404: Item not found")
+        st.write("- 500: Internal server error")
+
+    st.write("1.4 Get all production by div, process,machine no., start date, and end date")
+    with st.expander("GET /data/{div}/{process}/{mc_no}/{start_date}/{end_date}"):
+        st.write("Request url demo:")
+        st.json({
+            "url": "http://your-api-endpoint/data/your-div/your-process/machine_01/2025-01-01/2025-01-31",
+            "method": "GET",})
+        st.write("Response fields:")
+        st.json({
+            "db_time": "2025-09-08T16:31:34+07:00",
+            "ts": "2025-09-08T16:31:33",
+            "topic": "your-mqtt-topic",
+            "mc_no": "machine_01",
+            "param1": "value1",
+            "param2": 123.45,
+            "...": "..."
+        })
+        st.write("Response codes:")
+        st.write("- 200: Successful operation")
+        st.write("- 404: Item not found")
+        st.write("- 500: Internal server error")
+
+    st.write("1.5 Get summary data production by div, process")
+    with st.expander("GET /data_summary/{div}/{process}"):
+        st.write("Request url demo:")
+        st.json({
+            "url": "http://your-api-endpoint/data_summary/your-div/your-process",
+            "method": "GET",})
+        st.write("Response fields:")
+        st.json({
+            "db_time": "2025-09-08T16:31:34+07:00",
+            "ts": "2025-09-08T16:31:33",
+            "topic": "your-mqtt-topic",
+            "mc_no": "machine_01",
+            "date": "2025-09-09",
+            "param1": "value1",
+            "param2": 123.45,
+            "...": "..."
+        })
+        st.write("Response codes:")
+        st.write("- 200: Successful operation")
+        st.write("- 404: Item not found")
+        st.write("- 500: Internal server error")
+
 def admin():
-    pass
+    st.subheader("📝 API Manual")
+    st.write("List of API endpoints:")
+    st.subheader("1. Production Data API")
+    tab1, tab2, tab3, tab4 = st.tabs(["PRODUCTION DATA", "STATUS MACHINE", "ALARM DATA", "DEVICE DATA"])
+    with tab1:
+        api_prodction_data()
 
 def main_layout():
-    st.set_page_config(
-        page_title="MMS 1.0.0",
-        page_icon="💻",
-        layout="wide",
-        initial_sidebar_state="expanded",
-    )
-
+    st.set_page_config(page_title="MMS 1.0.0",page_icon="💻",layout="wide",initial_sidebar_state="expanded")
+    
     # login session
     if "logged_in" not in st.session_state:
         st.session_state.logged_in = False
 
     if "role" not in st.session_state:
         st.session_state.role = None
-    st.markdown("""<h1 style='text-align: center;'>Machine Monitoring System</h1>""", unsafe_allow_html=True)
+    st.markdown("""<h2 style='text-align: center;'>Machine Monitoring System</h2>""", unsafe_allow_html=True)
 
     col1, col2, col3 = st.columns(3)
 
     if not st.session_state.logged_in:
         with col2:
             password = st.text_input("Input password", type="password")
-            signin_button = st.button("SIGN IN ",key='signin_button',use_container_width=True)
+            signin_button = st.button("SIGN IN ",key='signin_button',use_container_width=True,type='primary')
 
             if signin_button:
                 if password == os.environ["ADMIN_PASSWORD"]:
@@ -1571,11 +1778,13 @@ def main_layout():
                     st.session_state.logged_in = True
                     st.session_state.role = "user"
                     st.rerun()
-
                 else:st.toast('DIV OR PASSWORD INCORRECT!', icon='❌')
     else:
+        # st.markdown("""<style>.stTabs [role="tablist"] {justify-content: center;}</style>""",unsafe_allow_html=True)
         if st.session_state.role == "admin":
-            tab1, tab2, tab3, tab4 = st.tabs(["📊 DASHBOARD", "✨ INSTALL PROJECT", "🛠️ EDIT PROJECT", "📝 ADMIN"])
+            tab1, tab2, tab3, tab4 = st.tabs(
+                ["📊 DASHBOARD", "✨ INSTALL PROJECT", "🛠️ EDIT PROJECT", "📝 ADMIN"]
+            )
             with tab1:
                 dashboard()
             with tab2:
