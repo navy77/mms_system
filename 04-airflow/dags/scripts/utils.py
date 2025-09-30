@@ -5,12 +5,13 @@ import pandas as pd
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
-from airflow.utils.email import send_email
+# from airflow.utils.email import send_email
 from discordwebhook import Discord
 import pytz
 import pymssql
 import psycopg2
 import logging
+import time
 
 #  AlertMsg class to send alert by email and discord
 class AlertMsg:
@@ -439,7 +440,6 @@ class AirflowLogic:
             if df_prev.empty:
                 print(f"No Kafka topic found for project_id: {self.project_id} and data_type: {self.data_type}")
                 raise 
-
             df_current = KafkaOperations(self.project_id,self.data_type).current_kafka_offset()
             if df_current is None:
                 print(f"No current Kafka offset found for project_id: {self.project_id} and data_type: {self.data_type}")
@@ -459,7 +459,8 @@ class AirflowLogic:
             if df_kafka_params.empty:
                 self.logger.error(f"No Kafka parameters found for project_id: {self.project_id} and data_type: {self.data_type}")
                 raise
-
+            # delay 5 sec
+            time.sleep(5)
             df_kafka_all, df_kafka_offset = KafkaOperations(self.project_id,self.data_type).kafka_consumer_logic(df_kafka_params)
             df_kafka_all.fillna(0,inplace=True)
             # df_kafka_result =  data/status/alarm
@@ -478,7 +479,7 @@ class AirflowLogic:
             df_kafka_final.drop(columns=['topic','kafka_topic'],inplace=True)
             
             df_kafka_final = Transform().convert_str_col(self.data_type,self.project_id,df_kafka_final)
-            
+
             df_kafka_final.to_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet',index=False)
             df_kafka_offset.to_parquet(f'{self.location}kafka_offset-{self.project_id}-{self.data_type}.parquet',index=False)
             
@@ -505,7 +506,7 @@ class AirflowLogic:
         try:
             df = pd.read_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet')
             query = f"SELECT calculate_factor FROM calculate_tb WHERE project_id = '{self.project_id}' and data_type = '{self.data_type}'"
-            cal_factor = Database().execute_query(query=query)['calculate_factor'].values[0]
+            cal_factor = Database().execute_query(query=query)['calculate_factor'].tolist()
 
             if not df.empty:
                 # check calculate_factor
@@ -514,20 +515,21 @@ class AirflowLogic:
                     df = df.groupby('mc_no', as_index=False).head(1)
                 else:
                     # join each cal_factor for grouping data ==> abc = a | b |c
-                    df['combine_1'] = df[cal_factor].fillna('').astype(str)
+                    df['combine_1'] = df[cal_factor].fillna('').astype(str).agg(''.join, axis=1)
                     # add group_index each group ==> group_index1 = abc | 1
                     df['group_index'] = (df['combine_1'] != df['combine_1'].shift()).cumsum()
                     # join  combine_1 & group_index , because 1 period time maybe have cal_fator run not continue --> need to separate by group_index
                     df['combine_2'] = df['mc_no'].astype(str) + df['combine_1'].astype(str) + df['group_index'].astype(str)
                     # add rank(index) each combine_2 for can select drop duplicate no
                     df['rank'] = df.groupby('combine_2').cumcount() + 1
-
+                    df.to_csv('df0.csv',index=False)
                     df = df[(df['rank'] == 2) | (df['rank'] == 1)].drop(columns=['rank'])
                     df = df.drop_duplicates(subset=['combine_2'],keep='last')
                     df.fillna(0,inplace=True)
                     df.drop(columns=['combine_2','combine_1','group_index','judge','timestamp'],inplace=True)
 
                 df.to_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet',index=False)
+
                 return df
             else:
                 self.logger.error(f"Error processing calculate1 data empty: {e}")
@@ -635,3 +637,4 @@ class AirflowLogic:
         except Exception as e:
             logging.error(f"Error processing delete_parquet file;{e}")
             raise  
+

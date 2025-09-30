@@ -118,7 +118,7 @@ def create_project(div):
         print(f"error insert project to db:{e}")
         return 0
     
-@st.fragment(run_every="10s")
+# @st.fragment(run_every="10s")
 def system_auto_refresh():
     broker_status = check_port('192.168.0.191',1883)
     kafka_status1 = check_port('192.168.0.191',29092)
@@ -766,7 +766,7 @@ def final_config():
             insert_postgres(query8)
         ##############################################################################
         # insert kafka topic
-        kafka_type_list = ['data','mqtt','status','mqtt','alarm','mqtt']
+        kafka_type_list = ['data','data','status','status','alarm','alarm']
         kafka_partition = st.session_state.kafka_partition
         for kafka_type in kafka_type_list:
             query9 = f"INSERT INTO kafka_tb (kafka_id, project_id, data_type, kafka_topic, kafka_partition, previous_offset, created_at) \

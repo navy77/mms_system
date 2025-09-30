@@ -13,18 +13,5 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
-  # pgadmin:
-  #   image: dpage/pgadmin4
-  #   container_name: pgadmin4
-  #   restart: always
-  #   ports:
-  #     - "8888:80"
-  #   environment:
-  #     PGADMIN_DEFAULT_USER: mic@admin.com
-  #     PGADMIN_DEFAULT_PASSWORD: mic@admin
-  #   volumes:
-  #     - pgadmin_data:/var/lib/pgadmin
- 
 volumes:
   postgres_data:
-  # pgadmin_data:

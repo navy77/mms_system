@@ -15,6 +15,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
+
 logger = logging.getLogger("mms_api")
 
 app = FastAPI()
@@ -64,7 +65,6 @@ app.include_router(device_csv.router,prefix="/mqtt_csv",tags=["device_csv"])
 app.include_router(summary.router,prefix="/summary",tags=["summary"])
 
 
-
 # add origins
 origins = [
     "http://localhost:3000",  
@@ -80,4 +80,3 @@ app.add_middleware(
     allow_methods=["*"], 
     allow_headers=["*"], 
 )
-

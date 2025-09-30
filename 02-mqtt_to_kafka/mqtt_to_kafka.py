@@ -39,7 +39,7 @@ class MqttToKafka:
             'batch.size': 200000,
             'linger.ms': 5,
             'queue.buffering.max.messages':1000000,
-            'queue.buffering.max.kbytes': 2097152 
+            'queue.buffering.max.kbytes': 2097152
         })
 
         self.queue = Queue(maxsize = 500000)
@@ -50,7 +50,8 @@ class MqttToKafka:
             filename='log/mqtt_to_kafka.log',
             filemode="a",
             level=logging.ERROR,
-            format='%(asctime)s - %(levelname)s - %(message)s'
+            format='%(asctime)s - %(levelname)s - %(message)s',
+            force=True
         )
 
     def on_connect(self, client, userdata, flags, rc):
@@ -84,7 +85,6 @@ class MqttToKafka:
         while True:
             try:
                 data,topic = self.queue.get()
-  
                 msg_topic_type_sp = topic.split("/")
                 if len(msg_topic_type_sp) == 4:
                     msg_topic_type = msg_topic_type_sp[0] + msg_topic_type_sp[1] + msg_topic_type_sp[2]
@@ -108,7 +108,6 @@ class MqttToKafka:
             except Exception as e:
                 print(f"Error Kafka producer: {e}")
                 logging.error(f"Error Kafka producer: {e}")
-
 
     def on_log(client, userdata, level, buf):
         if level == mqtt.MQTT_LOG_ERR:
