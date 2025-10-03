@@ -1,1 +1,2 @@
-<img width="1217" height="487" alt="diagram" src="https://github.com/user-attachments/assets/af195d7e-db73-47e7-979a-a8b78d000b40" />
+
+<img width="1302" height="697" alt="iiot_pipeline" src="https://github.com/user-attachments/assets/6be63298-696f-45ed-a4c6-594974f3399f" />
