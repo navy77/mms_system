@@ -108,7 +108,7 @@ class MqttToKafka:
                     self.producer.produce(topic=k_topic, key=k_topic, value=message , partition=k_partition)
                     self.producer.poll(0)
                     self.queue.task_done() # return free slot queue
-
+                
             except Exception as e:
                 print(f"Error Kafka producer: {e}")
                 logging.error(f"Error Kafka producer: {e}")

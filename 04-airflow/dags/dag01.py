@@ -171,7 +171,7 @@ with DAG(
     )
 
     # dag flow
-    project_params >> kafka_params  >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]
+    project_params >> kafka_params >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]
     
     calculate_1 >> record_database >> update_kafka_offset >> delete_parquet
     calculate_2 >> record_database >> update_kafka_offset >> delete_parquet

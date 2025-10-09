@@ -5,12 +5,13 @@ import pandas as pd
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 import os
-from airflow.utils.email import send_email
-from discordwebhook import Discord
+# from airflow.utils.email import send_email
+# from discordwebhook import Discord
 import pytz
 import pymssql
 import psycopg2
 import logging
+import numpy as np
 
 #  AlertMsg class to send alert by email and discord
 class AlertMsg:
@@ -319,7 +320,7 @@ class KafkaOperations:
                 df_split = df_results['topic'].str.split('/',expand=True)
                 df_results['mc_no'] = df_split[3].values
                 df_results['process'] = df_split[2].values
-
+                
                 # create df_offset
                 df_offset = df_results.copy()
                 df_offset = df_offset.sort_values(by=['kafka_topic','offset'],ascending=[True,False])
@@ -336,7 +337,9 @@ class KafkaOperations:
     def separate_kafka_data(self,df_kafka,data_type):
         try:    
             df = df_kafka.copy()
-            df = df_kafka[df_kafka['topic'].str.startswith(data_type)]
+            data_type = [data_type,"ext"]
+            df = df_kafka[df_kafka["topic"].str.startswith(tuple([d + "/" for d in data_type]))]
+            # df = df_kafka[df_kafka['topic'].str.startswith(data_type)]
             df = df.sort_values(by='timestamp',ascending=False)
             df.drop(columns=['broker','modbus','mac_id'],inplace=True)
 
@@ -403,11 +406,12 @@ class KafkaOperations:
         
 # Main class for Airflow logic
 class AirflowLogic:
-    def __init__(self, project_id,data_type ):
+    def __init__(self, project_id,data_type):
         self.logger = logging.getLogger(__name__)
         self.data_type = data_type
         self.project_id = project_id
-        self.location = "/opt/airflow/dags/parquet/"
+        # self.location = "/opt/airflow/dags/scripts/parquet/"
+        self.location = "./parquet"
         dotenv.load_dotenv()
 
     # get project param for start loop
@@ -452,27 +456,27 @@ class AirflowLogic:
         except Exception as e:
             self.logger.error(f"Error get kafka params: {e}")
             raise
-            
+
+    # get kafka param for create boundary when consumer kafka
     def kafka_consume_data(self):
         try:
             df_kafka_params = pd.read_parquet(f'{self.location}kafka_params-{self.project_id}-{self.data_type}.parquet')
             if df_kafka_params.empty:
                 self.logger.error(f"No Kafka parameters found for project_id: {self.project_id} and data_type: {self.data_type}")
                 raise
-
+            
             df_kafka_all, df_kafka_offset = KafkaOperations(self.project_id,self.data_type).kafka_consumer_logic(df_kafka_params)
-            df_kafka_all.fillna(0,inplace=True)
+            df_kafka_all.fillna(0,inplace=True)      
             # df_kafka_result =  data/status/alarm
             df_kafka_result = KafkaOperations(self.project_id,self.data_type).separate_kafka_data(df_kafka_all,self.data_type)
-            df_kafka_device = KafkaOperations(self.project_id,self.data_type).separate_kafka_device(df_kafka_all,'mqtt',self.project_id,5) # check 5 minute
-
+            df_kafka_device = KafkaOperations(self.project_id,self.data_type).separate_kafka_device(df_kafka_all,'mqtt',self.project_id,6) # check 5 minute
             # merge df_data & df_device
             df_kafka_final =  pd.merge(df_kafka_device,df_kafka_result, on=['mc_no','process'], how='left') 
             # create device_status for show situation device
             df_kafka_final['device_status'] = df_kafka_final.apply(lambda row: 1 if (row['broker'] == 1) & (row['judge']==1) else 0,axis=1)
             # sort
             df_kafka_final = df_kafka_final.sort_values(by=['mc_no','timestamp'],ascending=[True,False])
-            
+
             # clean data
             df_kafka_final.fillna(0,inplace=True)
             df_kafka_final.drop(columns=['topic','kafka_topic'],inplace=True)
@@ -481,7 +485,7 @@ class AirflowLogic:
             
             df_kafka_final.to_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet',index=False)
             df_kafka_offset.to_parquet(f'{self.location}kafka_offset-{self.project_id}-{self.data_type}.parquet',index=False)
-            
+
         except Exception as e:
             self.logger.error(f"Error reading Kafka parameters: {e}")
             raise
@@ -505,7 +509,7 @@ class AirflowLogic:
         try:
             df = pd.read_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet')
             query = f"SELECT calculate_factor FROM calculate_tb WHERE project_id = '{self.project_id}' and data_type = '{self.data_type}'"
-            cal_factor = Database().execute_query(query=query)['calculate_factor'].values[0]
+            cal_factor = Database().execute_query(query=query)['calculate_factor'].tolist()
 
             if not df.empty:
                 # check calculate_factor
@@ -514,7 +518,7 @@ class AirflowLogic:
                     df = df.groupby('mc_no', as_index=False).head(1)
                 else:
                     # join each cal_factor for grouping data ==> abc = a | b |c
-                    df['combine_1'] = df[cal_factor].fillna('').astype(str)
+                    df["combine_1"] = (df[cal_factor].astype(str).agg(''.join, axis=1))
                     # add group_index each group ==> group_index1 = abc | 1
                     df['group_index'] = (df['combine_1'] != df['combine_1'].shift()).cumsum()
                     # join  combine_1 & group_index , because 1 period time maybe have cal_fator run not continue --> need to separate by group_index
@@ -523,12 +527,11 @@ class AirflowLogic:
                     df['rank'] = df.groupby('combine_2').cumcount() + 1
 
                     df = df[(df['rank'] == 2) | (df['rank'] == 1)].drop(columns=['rank'])
-                    df = df.drop_duplicates(subset=['combine_2'],keep='last')
+                    df = df.drop_duplicates(subset=['combine_2'],keep='first')
                     df.fillna(0,inplace=True)
                     df.drop(columns=['combine_2','combine_1','group_index','judge','timestamp'],inplace=True)
-
+                    df = df.sort_values(by=['mc_no','offset'],ascending=[True,True])
                 df.to_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet',index=False)
-                df.to_csv(f'{self.location}calculate1.csv',index=False)
                 return df
             else:
                 self.logger.error(f"Error processing calculate1 data empty: {e}")
@@ -555,7 +558,67 @@ class AirflowLogic:
     # join with ext data
     def calculate_3(self):
         try:
-            pass
+            df = pd.read_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet').sort_values(by=['mc_no','timestamp'],ascending=[True,True])
+            df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce")
+            # query = f"SELECT calculate_factor FROM calculate_tb WHERE project_id = '{self.project_id}' and data_type = '{self.data_type}'"
+            query = f"SELECT external_col FROM external_col_tb WHERE project_id = '{self.project_id}'"
+            select_col_ext =  Database().execute_query(query=query)['external_col'].tolist() # e.g. ["wos", "tol_c1", "tol_c2",..]
+            remain_cols = [col for col in df.columns if col not in select_col_ext]
+            # Clean data
+            df_rev_data = df.copy()
+            mask_ext = (df_rev_data[select_col_ext].replace(["0", "0.0", "0.00"], 0) != 0).any(axis=1)
+            df_rev_data.loc[mask_ext, remain_cols] = df_rev_data.loc[mask_ext, remain_cols].replace(0, np.nan)
+            df_data = df_rev_data.drop(columns=select_col_ext).dropna(how="any").dropna(subset=["timestamp"])
+            
+            df_ext_col = df[select_col_ext]
+            df_ext_clean = df_ext_col.replace(["0", "0.0", "0.00"], 0)
+            mask_all_zero = df_ext_clean.eq(0).all(axis=1)
+            df.loc[mask_all_zero, select_col_ext] = np.nan
+            df_ext = df[["timestamp", "mc_no"] + select_col_ext].dropna(subset=select_col_ext, how="any")
+            
+            df_left = df_data.sort_values('timestamp')
+            df_right = df_ext.sort_values('timestamp')
+            
+            df_left["ts"] = df_left["timestamp"].dt.strftime("%Y-%m-%d %H:%M")
+            df_right["ts"] = df_right["timestamp"].dt.strftime("%Y-%m-%d %H:%M")
+            df_left["ts"] = pd.to_datetime(df_left["ts"])
+            df_right["ts"] = pd.to_datetime(df_right["ts"])
+ 
+            # merge_asof for join nearest timestamp backward
+            df_result = pd.merge_asof(df_left, df_right, on='ts', direction='backward', by='mc_no')
+            df_result = df_result.sort_values(by=['mc_no','timestamp_x'],ascending=[True,False])
+
+            if not df_result.empty:
+                # numeric is a decimal with 1 position
+                for col in select_col_ext:
+                    if pd.api.types.is_numeric_dtype(df_result[col]):
+                        df_result[col] = df_result[col].round(1)
+                
+                # fillna with '99' for non datetime columns
+                non_datetime_cols = df_result.select_dtypes(exclude=["datetime"]).columns
+                df_result[non_datetime_cols] = df_result[non_datetime_cols].fillna(99)
+                # join each cal_factor for grouping data ==> abc = a | b |c
+                df_result["combine_1"] = (df_result[select_col_ext].astype(str).agg(''.join, axis=1))
+                # add group_index each group ==> group_index1 = abc | 1
+                df_result['group_index'] = (df_result['combine_1'] != df_result['combine_1'].shift()).cumsum()
+                # join  combine_1 & group_index , because 1 period time maybe have select_col_ext run not continue --> need to separate by group_index
+                df_result['combine_2'] = df_result['mc_no'].astype(str) + df_result['combine_1'].astype(str) + df_result['group_index'].astype(str)
+                # add rank(index) each combine_2 for can select drop duplicate no
+                df_result['rank'] = df_result.groupby('combine_2').cumcount() + 1
+                df_result = df_result[(df_result['rank'] == 2) | (df_result['rank'] == 1)].drop(columns=['rank'])
+                df_result_final = df_result.drop_duplicates(subset=['combine_2'],keep='first')
+
+                df_result_final.drop(columns=['judge','ts','timestamp_y','combine_1','group_index','combine_2'],inplace=True) 
+                df_result_final.rename(columns={'timestamp_x':'timestamp'}, inplace=True)
+                df_result_final = Transform().convert_str_col(self.data_type,self.project_id,df_result_final)
+
+                df_result_final.drop(columns=['timestamp'],inplace=True) 
+                df_result_final = df_result_final.sort_values(by=['mc_no','offset'],ascending=[True,True])
+                df_result_final.to_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet',index=False)
+                return df_result_final
+            else:
+                self.logger.error(f"Error processing calculate3 data empty: {e}")
+                raise
         except Exception as e:
             self.logger.error(f"Error processing calculate3: {e}")
             raise
