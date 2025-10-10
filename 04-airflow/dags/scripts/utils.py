@@ -522,7 +522,6 @@ class AirflowLogic:
                     df['combine_2'] = df['mc_no'].astype(str) + df['combine_1'].astype(str) + df['group_index'].astype(str)
                     # add rank(index) each combine_2 for can select drop duplicate no
                     df['rank'] = df.groupby('combine_2').cumcount() + 1
-                    df.to_csv('df0.csv',index=False)
                     df = df[(df['rank'] == 2) | (df['rank'] == 1)].drop(columns=['rank'])
                     df = df.drop_duplicates(subset=['combine_2'],keep='last')
                     df.fillna(0,inplace=True)

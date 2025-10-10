@@ -175,13 +175,7 @@ with DAG(
             'data_type': data_type
         }
     )
-    delay_airflow = PythonOperator(
-        task_id="delay_airflow",
-        python_callable = delay,
-        op_kwargs={
-            'sec': 5
-        }
-    )
+
     # dag flow
     project_params >> kafka_params  >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]
     

@@ -7,7 +7,6 @@ from queue import Queue
 from threading import Thread
 import logging
 import sys
-from concurrent.futures import ThreadPoolExecutor
 import time
 from datetime import datetime
 import pytz

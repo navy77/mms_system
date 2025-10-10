@@ -1,0 +1,14 @@
+version: '3'
+services:
+  sse-fastapi:
+    image: mic/sse_api:1.0.0
+    container_name: sse-kafka
+    environment:
+      - TZ=Asia/Bangkok
+    privileged: true
+    ports:
+    - 8005:8005
+    restart: always
+    mem_limit: 2g
+    cpus: "0.2"
+    cpuset: "1"
