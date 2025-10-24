@@ -40,8 +40,9 @@ class MqttToKafka:
             'batch.size': 200000,
             'linger.ms': 5,
             'queue.buffering.max.messages':1000000,
-            'queue.buffering.max.kbytes': 2097152
-        })
+            'queue.buffering.max.kbytes': 2097152,
+            'debug': 'broker,topic,msg'
+        },logger = logging.getLogger())
 
         self.queue = Queue(maxsize = 500000)
 
@@ -79,79 +80,43 @@ class MqttToKafka:
         except Exception as e:
             logging.error(f"Error on_message: {e}")
 
-    def kafka_connnection_check(self,max_reconnect=5, retry_interval=5):
-        rc_round = 1
-        while rc_round <= max_reconnect:
-            try:
-                metadata = self.producer.list_topics(timeout=10.0)
-                broker_count = len(metadata.brokers)
-                print(broker_count)
-                if broker_count == 0:
-                    raise Exception("No brokers found in metadata")
-                else:
-                    print("Kafka connection successful")
-                    logging.info("Kafka connection successful")
-                    return True
-                
-            except Exception as e:
-                print(f"Attempt {rc_round}/{max_reconnect} - Kafka connection failed: {e}")
-                logging.warning(f"Attempt {rc_round}/{max_reconnect} - Kafka connection failed: {e}")
-                rc_round += 1
-                time.sleep(retry_interval)
-
-        print("Kafka connection failed")
-        logging.error("Kafka connection failed")
-        return False
-
     def kafka_producer(self):
         while True:
-            # if not self.kafka_connnection_check():
-            #     print("Kafka unavailable")
-            #     logging.error("Kafka unavailable")
-            # else:
-                data, topic = self.queue.get()
-                try:
-                    msg_topic_type_sp = topic.split("/")
-                    if len(msg_topic_type_sp) == 4:
-                        msg_topic_type = msg_topic_type_sp[0] + msg_topic_type_sp[1] + msg_topic_type_sp[2]
-                        k_topic = f'k_{msg_topic_type}'
-                        
-                        try:
-                            k_msg_payload = json.loads(data.decode())
-                        except json.JSONDecodeError:
-                            logging.error(f"Invalid JSON payload from topic: {topic}")
-                            continue
+            data, topic = self.queue.get()
+            try:
+                msg_topic_type_sp = topic.split("/")
+                if len(msg_topic_type_sp) == 4:
+                    msg_topic_type = msg_topic_type_sp[0] + msg_topic_type_sp[1] + msg_topic_type_sp[2]
+                    k_topic = f'k_{msg_topic_type}'
+                    # decode payload
+                    try:
+                        k_msg_payload = json.loads(data.decode())
+                    except Exception as e:
+                        logging.error(f"Cannot decode payload from topic: {topic} - Error: {e}")
+                        continue
+                    
+                    current_time = datetime.now(pytz.timezone("Asia/Bangkok")).strftime("%Y-%m-%d %H:%M:%S")
+                    k_msg = {"topic": str(topic),"ts": current_time, **k_msg_payload}
+                    k_process = msg_topic_type_sp[2]
+                    message = json.dumps(k_msg).encode('utf-8')
 
-                        current_time = datetime.now(pytz.timezone("Asia/Bangkok")).strftime("%Y-%m-%d %H:%M:%S")
-                        k_msg = {
-                            "topic": str(topic),
-                            "ts": current_time,
-                            **k_msg_payload
-                        }
-
-                        k_process = msg_topic_type_sp[2]
-                        message = json.dumps(k_msg).encode('utf-8')
-
-                        if k_process in self.partition_list:
-                            k_partition = self.partition_list.index(k_process)
-                        else:
-                            print(f"Partition not found for process: {k_process}")
-                            logging.warning(f"Partition not found for process: {k_process}")
-                            continue
-
+                    if k_process in self.partition_list:
+                        k_partition = self.partition_list.index(k_process)
                         # produce message
                         self.producer.produce(topic=k_topic, key=k_topic, value=message, partition=k_partition)
                         self.producer.poll(0)
                     else:
-                        logging.warning(f"Invalid topic format: {topic}")
+                        logging.error(f"Partition not found for process: {k_process}")
+                        continue
+                else:
+                    logging.error(f"Invalid topic format: {topic}")
 
-                except Exception as e:
-                    print(f"Error Kafka producer: {e}")
-                    logging.error(f"Error Kafka producer: {e}")
+            except Exception as e:
+                print(f"Error Kafka producer: {e}")
+                logging.error(f"Error Kafka producer: {e}")
 
-                finally:
-                    self.queue.task_done()
-
+            finally:
+                self.queue.task_done()
 
     def on_log(self,client, userdata, level, buf):
         if level == mqtt.MQTT_LOG_DEBUG:
