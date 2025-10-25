@@ -5,8 +5,10 @@ from airflow.models import Variable
 from airflow.utils.dates import days_ago
 from airflow.operators.empty import EmptyOperator
 from scripts.utils import AirflowLogic,AlertMsg
+
+
 schedule_var ="* * * * *"
-project_id ="mic1"
+project_id ="mic01"
 data_type = "data"
 dag_id = f"{project_id}-{data_type}"
 
@@ -62,7 +64,6 @@ def call_update_kafka_offset():
 def call_delete_parquet():
     del_pq = AirflowLogic(data_type=data_type,project_id=project_id)
     del_pq = del_pq.delete_parquet()
-
 
 
 default_args = {

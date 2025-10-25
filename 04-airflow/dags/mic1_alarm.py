@@ -8,7 +8,7 @@ from scripts.utils import AirflowLogic,AlertMsg
 
 
 schedule_var ="* * * * *"
-project_id ="mic1"
+project_id ="mic01"
 data_type = "alarm"
 dag_id = f"{project_id}-{data_type}"
 

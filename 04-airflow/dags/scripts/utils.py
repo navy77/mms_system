@@ -12,6 +12,7 @@ import pymssql
 import psycopg2
 import logging
 import time
+import warnings
 
 #  AlertMsg class to send alert by email and discord
 class AlertMsg:
@@ -183,7 +184,6 @@ class Transform:
                 col_string_all = col_string_dfl + col_string
             else:
                 col_string_all = col_string_dfl + ['status']
-            
             df[col_string_all] = df[col_string_all].astype(str)
             df['timestamp'] = pd.to_datetime(df['timestamp'], errors='coerce')
             return df
@@ -339,7 +339,7 @@ class KafkaOperations:
             df = df_kafka.copy()
             df = df_kafka[df_kafka['topic'].str.startswith(data_type)]
             df = df.sort_values(by='timestamp',ascending=False)
-            df.drop(columns=['broker','modbus','mac_id'],inplace=True)
+            df.drop(columns=['broker','modbus','mac_id','ts'],inplace=True)
 
             return df
         except Exception as e:
@@ -362,6 +362,7 @@ class KafkaOperations:
             # drop duplicates
             df = df.drop_duplicates(subset=['mc_no','process'])
             df = df[['process','mc_no','broker','modbus','mac_id','timestamp']]
+
             # check time over limit ?
             df = self.judgement_difftime(df,diff_time)
 
@@ -376,8 +377,7 @@ class KafkaOperations:
             # merge 
             df_device = pd.merge(df_mc_all, df, on=['mc_no','process'], how='left')
             
-            df_device.rename(columns={'timestamp':'timestamp_device'}, inplace=True)
-            df_device.drop(columns=['diff','current_time'],inplace=True)
+            df_device.drop(columns=['diff','current_time','timestamp'],inplace=True)
             df_device.fillna(0,inplace=True)
             return df_device
         
@@ -408,7 +408,8 @@ class AirflowLogic:
         self.logger = logging.getLogger(__name__)
         self.data_type = data_type
         self.project_id = project_id
-        self.location = "/opt/airflow/dags/parquet/"
+        # self.location = "/opt/airflow/dags/parquet/"
+        self.location = "D:/mms_system/04-airflow/dags/data/"
         dotenv.load_dotenv()
 
     # get project param for start loop
@@ -459,30 +460,32 @@ class AirflowLogic:
             if df_kafka_params.empty:
                 self.logger.error(f"No Kafka parameters found for project_id: {self.project_id} and data_type: {self.data_type}")
                 raise
-            # delay 5 sec
-            time.sleep(5)
+
             df_kafka_all, df_kafka_offset = KafkaOperations(self.project_id,self.data_type).kafka_consumer_logic(df_kafka_params)
             df_kafka_all.fillna(0,inplace=True)
-            # df_kafka_result =  data/status/alarm
+            
             df_kafka_result = KafkaOperations(self.project_id,self.data_type).separate_kafka_data(df_kafka_all,self.data_type)
             df_kafka_device = KafkaOperations(self.project_id,self.data_type).separate_kafka_device(df_kafka_all,'mqtt',self.project_id,5) # check 5 minute
 
             # merge df_data & df_device
             df_kafka_final =  pd.merge(df_kafka_device,df_kafka_result, on=['mc_no','process'], how='left') 
+
             # create device_status for show situation device
             df_kafka_final['device_status'] = df_kafka_final.apply(lambda row: 1 if (row['broker'] == 1) & (row['judge']==1) else 0,axis=1)
             # sort
             df_kafka_final = df_kafka_final.sort_values(by=['mc_no','timestamp'],ascending=[True,False])
             
             # clean data
-            df_kafka_final.fillna(0,inplace=True)
             df_kafka_final.drop(columns=['topic','kafka_topic'],inplace=True)
-            
+            df_kafka_final.fillna(0,inplace=True)
+            df_kafka_final['timestamp'] = pd.to_datetime(df_kafka_final['timestamp'], errors='coerce')
+            df_kafka_final = df_kafka_final[df_kafka_final['timestamp'].notna() & (df_kafka_final['timestamp'] != "")]
+            # convert str col
             df_kafka_final = Transform().convert_str_col(self.data_type,self.project_id,df_kafka_final)
 
             df_kafka_final.to_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet',index=False)
             df_kafka_offset.to_parquet(f'{self.location}kafka_offset-{self.project_id}-{self.data_type}.parquet',index=False)
-            
+
         except Exception as e:
             self.logger.error(f"Error reading Kafka parameters: {e}")
             raise
@@ -507,12 +510,14 @@ class AirflowLogic:
             df = pd.read_parquet(f'{self.location}kafka_data-{self.project_id}-{self.data_type}.parquet')
             query = f"SELECT calculate_factor FROM calculate_tb WHERE project_id = '{self.project_id}' and data_type = '{self.data_type}'"
             cal_factor = Database().execute_query(query=query)['calculate_factor'].tolist()
-
             if not df.empty:
                 # check calculate_factor
-                if cal_factor == ['']:
+                if not cal_factor:
                     # select top1 each 'mc_no'
                     df = df.groupby('mc_no', as_index=False).head(1)
+                    df = df.sort_values(by='mc_no',ascending=True)
+                    df.fillna(0,inplace=True)
+                    df.drop(columns=['judge','timestamp'],inplace=True)
                 else:
                     # join each cal_factor for grouping data ==> abc = a | b |c
                     df['combine_1'] = df[cal_factor].fillna('').astype(str).agg(''.join, axis=1)
@@ -527,6 +532,7 @@ class AirflowLogic:
                     df.fillna(0,inplace=True)
                     df.drop(columns=['combine_2','combine_1','group_index','judge','timestamp'],inplace=True)
 
+                df.to_csv(f'{self.location}record_data-{self.project_id}-{self.data_type}.csv',index=False)
                 df.to_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet',index=False)
 
                 return df
@@ -637,3 +643,10 @@ class AirflowLogic:
             logging.error(f"Error processing delete_parquet file;{e}")
             raise  
 
+if __name__ == "__main__":
+    warnings.filterwarnings('ignore')
+    test = AirflowLogic(project_id='mic01',data_type='data')
+    test.project_params()
+    test.kafka_params()
+    test.kafka_consume_data()
+    test.calculate_1()

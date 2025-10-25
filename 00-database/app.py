@@ -1786,7 +1786,8 @@ def main_layout():
                 ["📊 DASHBOARD", "✨ INSTALL PROJECT", "🛠️ EDIT PROJECT", "📝 ADMIN"]
             )
             with tab1:
-                dashboard()
+                pass
+                # dashboard()
             with tab2:
                 project_wizzard()
             with tab3:
