@@ -65,7 +65,6 @@ def call_delete_parquet():
     del_pq = AirflowLogic(data_type=data_type,project_id=project_id)
     del_pq = del_pq.delete_parquet()
 
-
 default_args = {
     'owner': 'mic/iot_team',
     'depends_on_past': False, # f=not run task until pass

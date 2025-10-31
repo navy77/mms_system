@@ -13,7 +13,7 @@ data_type = "data"
 dag_id = f"{project_id}-{data_type}"
 
 def call_alert(context):
-    alert = AlertMsg()
+    alert = AlertMsg(data_type=data_type,project_id=project_id)
     alert.alert_discord(context=context)
 
 def call_project_params():
@@ -177,9 +177,10 @@ with DAG(
         }
     )
 
-    # dag flow
-    project_params >> kafka_params  >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]
-    
+    # dag flow 
+
+    project_params >> kafka_params >> kafka_consume >> select_calculate_no >> [calculate_1,calculate_2,calculate_3]  
+
     calculate_1 >> record_database >> update_kafka_offset >> delete_parquet
     calculate_2 >> record_database >> update_kafka_offset >> delete_parquet
     calculate_3 >> record_database >> update_kafka_offset >> delete_parquet

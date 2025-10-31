@@ -131,6 +131,7 @@ VALUES
   ('mic01', 'col_string_dfl','process'),
   ('mic01', 'col_string_dfl','mac_id'),
   ('mic01', 'col_string','lot'),
+  ('mic01', 'col_string','model'),
   ('mic01', 'col_float_dfl','broker'),
   ('mic01', 'col_float_dfl','modbus'),
   ('mic01', 'col_float_dfl','device_status'),
@@ -150,13 +151,14 @@ VALUES
 INSERT INTO public.calculate_tb
 (project_id, data_type, calculate_no,calculate_factor)
 VALUES
-  ('mic01', 'data','1','lot');
+  ('mic01', 'data','1','lot'),
+  ('mic01', 'data','1','model');
 
 
 -- SQL
 -- CREATE TABLE   IF NOT EXISTS production_demo1 (
--- 	  register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
---     timestamp_device DATETIME,
+-- 	  registered DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp DATETIME,
 --     mc_no VARCHAR(20),
 --     process VARCHAR(20),
 --     mac_id VARCHAR(20),
@@ -165,13 +167,22 @@ VALUES
 --     broker FLOAT,
 --     modbus FLOAT,
 --     device_status FLOAT,
---     data1 FLOAT
+--     data1 FLOAT,
+--     data2 FLOAT,
+--     data3 FLOAT,
+--     data4 FLOAT,
+--     data5 FLOAT,
+--     data6 FLOAT,
+--     data7 FLOAT,
+--     data8 FLOAT,
+--     data9 FLOAT,
+--     data10 FLOAT
 -- );
 
 
 -- CREATE TABLE  IF NOT EXISTS status_demo1 (
--- 	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
---     timestamp_device DATETIME,
+-- 	registered DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp DATETIME,
 --     mc_no VARCHAR(20),
 --     process VARCHAR(20),
 --     mac_id VARCHAR(20),
@@ -183,8 +194,8 @@ VALUES
 
 
 -- CREATE TABLE IF NOT EXISTS alarm_demo1 (
--- 	register_at DATETIME  DEFAULT CURRENT_TIMESTAMP,
---     timestamp_device DATETIME,
+-- 	registered DATETIME  DEFAULT CURRENT_TIMESTAMP,
+--     timestamp DATETIME,
 --     mc_no VARCHAR(20),
 --     process VARCHAR(20),
 --     mac_id VARCHAR(20),
