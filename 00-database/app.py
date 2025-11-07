@@ -1797,7 +1797,8 @@ def main_layout():
         elif st.session_state.role == "user":
             tab1 = st.tabs(["📊 DASHBOARD"])[0]
             with tab1:
-                dashboard()
+                # dashboard()
+                pass
 
 if __name__ == "__main__":
     dotenv_file = dotenv.find_dotenv()

@@ -8,7 +8,7 @@ services:
     privileged: true
     ports:
     - 8005:8005
+    volumes:
+      - ./.env:/app/.env
     restart: always
     mem_limit: 2g
-    cpus: "0.2"
-    cpuset: "1"

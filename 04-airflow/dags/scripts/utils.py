@@ -167,7 +167,7 @@ class Database:
         finally:
             conn.close()
     
-    def record_to_mssql(self,project_id,data_type,df):
+    def record_to_db(self,project_id,data_type,df):
         prefix = self.prefix_log()
         try:
             query_tb_name = f"SELECT tb_name FROM record_tb WHERE project_id = '{project_id}' and data_type = '{data_type}'"
@@ -208,6 +208,7 @@ class Database:
 
             # connect and insert
             conn = self.conn_mssql()
+            # conn = self.conn_postgres()
             # excute sql
             cursor = conn.cursor()
             for row in df_insert[col_all].itertuples(index=False, name=None):
@@ -420,7 +421,7 @@ class KafkaOperations:
                 kafka_partition = df_kafka_params.loc[i, 'kafka_partition']
                 previous_offset = int(df_kafka_params.loc[i, 'previous_offset'])
                 current_offset = int(df_kafka_params.loc[i, 'current_offset'])
-                min_offset = int(df_kafka_params.loc[i, 'min_offset'])
+                min_offset = int(df_kafka_params.loc[i,'min_offset'])
                 # check start_offset > previous_offset
                 if (current_offset > previous_offset) and (current_offset != min_offset): # have new data
                     if previous_offset > min_offset: 
@@ -607,7 +608,6 @@ class AirflowLogic:
                         # merge previous and current offset
                         df = pd.merge(df_prev, df_current, on=['kafka_topic'], how='left')
                         df.fillna(0,inplace=True)
-                        print(df)
                         df.to_parquet(f'{self.location}kafka_params-{self.project_id}-{self.data_type}.parquet',index=False)
                         self.logger.info(f"{prefix} -> successful")
 
@@ -863,7 +863,7 @@ class AirflowLogic:
         prefix = self.prefix_log()
         try:
             df = pd.read_parquet(f'{self.location}record_data-{self.project_id}-{self.data_type}.parquet')
-            Database(self.project_id,self.data_type).record_to_mssql(self.project_id,self.data_type,df)
+            Database(self.project_id,self.data_type).record_to_db(self.project_id,self.data_type,df)
         except Exception as e:
             msg_log = f"{prefix} -> {e}"
             self.logger.error(msg_log)
@@ -905,11 +905,3 @@ class AirflowLogic:
             msg_log = f"{prefix} -> {e}"
             self.logger.error(msg_log)
             raise Exception (msg_log)
-
-# if __name__ == "__main__":
-#     warnings.filterwarnings('ignore')
-#     test = AirflowLogic(project_id='mic01',data_type='data')
-#     test.project_params()
-#     test.kafka_params()
-#     # test.kafka_consume_data()
-#     # test.calculate_1()
