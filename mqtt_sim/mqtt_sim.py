@@ -89,4 +89,4 @@ class MQTTPublish:
 
 if __name__ == "__main__":
     publisher = MQTTPublish()
-    publisher.run(50)
+    publisher.run(5000)

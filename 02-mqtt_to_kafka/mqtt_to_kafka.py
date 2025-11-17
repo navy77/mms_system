@@ -1,38 +1,26 @@
-import paho.mqtt.client as mqtt
-import os
+from gmqtt import Client as MQTTClient
+import os,asyncio,json,logging,pytz
 import dotenv
-import json
 from confluent_kafka import Producer
 from queue import Queue
 from threading import Thread
-import logging
-import sys
-import time
 from datetime import datetime
-import pytz
 
 class MqttToKafka:
     def __init__(self):
         dotenv.load_dotenv()
+        self.client_id = "mqtt_subscriber111"
+        self.client = MQTTClient(self.client_id)
+        self.client.set_config({'reconnect_retries': 10, 'reconnect_delay': 10})
+        self.client.on_connect = self.on_connect
+        self.client.on_message = self.on_message
+        self.client.on_disconnect = self.on_disconnect
 
         self.mqtt_broker = os.environ["MQTT_BROKER"]
-        self.mqtt_port = int(os.environ["MQTT_PORT"])
-        self.sub_topics = os.environ["MQTT_SUB_TOPIC"].split(",")
-        self.client_id = "mqtt_subscriber"
-        self.client = mqtt.Client(self.client_id)
-
+        self.mqtt_port = int(os.environ["MQTT_PORT"])        
         self.partition_list = [os.environ["PARTITION_0"],os.environ["PARTITION_1"],os.environ["PARTITION_2"],os.environ["PARTITION_3"],os.environ["PARTITION_4"],
                                os.environ["PARTITION_5"],os.environ["PARTITION_6"],os.environ["PARTITION_7"],os.environ["PARTITION_8"],os.environ["PARTITION_9"]]
         
-        self.client.max_inflight_messages_set(10000) 
-        self.client.max_queued_messages_set(500000)
-
-        self.client.on_connect = self.on_connect
-        self.client.on_disconnect = self.on_disconnect
-        self.client.on_message = self.on_message
-        self.client.enable_logger()
-        self.client.on_log = self.on_log
-        self.client.reconnect_delay_set(min_delay=1, max_delay=10)
         
         self.kafka_server = os.environ["KAFKA_SERVER"]
         self.producer = Producer({
@@ -51,34 +39,41 @@ class MqttToKafka:
         logging.basicConfig(
             filename='log/mqtt_to_kafka.log',
             filemode="a",
-            level=logging.INFO,
+            level=logging.WARNING,
             format='%(asctime)s - %(levelname)s - %(message)s',
             force=True
         )
 
-    def on_connect(self, client, userdata, flags, rc):
+    async def connect(self):
+        await self.client.connect(self.mqtt_broker,self.mqtt_port)
+
+    async def subscribe(self, topic):
+        self.client.subscribe(topic)
+
+    def on_connect(self, client, flags, rc, properties):
         if rc == 0:
-            print("Connected to MQTT Broker")
-            logging.info("Connected to MQTT Broker")
-            for topic in self.sub_topics:
-                client.subscribe(topic.strip(), qos=0)
+            logging.warning("Connected to MQTT Broker")
         else:
-            print(f"Connection failed with code {rc}")
             logging.error(f"Connection failed with code {rc}")
-            
-    def on_disconnect(self, client, userdata, rc):
-        if rc != 0:
-            print("Disconnected from MQTT Broker")
-            logging.error("Disconnected from MQTT broker")
 
-    def on_message(self, client, userdata, msg):
+    def on_message(self, client, topic, payload, qos, properties):
         try:
-            topic = msg.topic
-            data = msg.payload
+            topic = topic
+            data = payload
             self.queue.put_nowait((data,topic))
-
         except Exception as e:
             logging.error(f"Error on_message: {e}")
+
+    def on_disconnect(self, client, packet, exc=None):
+        logging.error('Disconnected from MQTT Broker')
+
+    async def start(self):
+        await self.connect()
+        await self.subscribe('data/#')
+        await self.subscribe('status/#')
+        await self.subscribe('alarm/#')
+        await self.subscribe('mqtt/#')
+        await asyncio.Event().wait()
 
     def kafka_producer(self):
         while True:
@@ -112,31 +107,14 @@ class MqttToKafka:
                     logging.error(f"Invalid topic format: {topic}")
 
             except Exception as e:
-                print(f"Error Kafka producer: {e}")
                 logging.error(f"Error Kafka producer: {e}")
 
             finally:
                 self.queue.task_done()
 
-    def on_log(self,client, userdata, level, buf):
-        if level == mqtt.MQTT_LOG_DEBUG:
-            logging.debug(f"MQTT Log debug: {buf}")
-        elif level == mqtt.MQTT_LOG_WARNING:
-            logging.warning(f"MQTT Log warning: {buf}")
-        elif level == mqtt.MQTT_LOG_ERR:
-            logging.error(f"MQTT Log error: {buf}")
-
-    def run(self):
-        try:
-            self.client.connect(self.mqtt_broker, self.mqtt_port, 60)
-            self.client.loop_start()
-            while True:
-                time.sleep(1)
-        except Exception as e:
-            print(f"Connect to broker failed: {e}")
-            logging.error(f"Connect to broker failed: {e}")
-            sys.exit(1)
+async def main():
+    mqtt_client = MqttToKafka()
+    await mqtt_client.start()
 
 if __name__ == "__main__":
-    subscriber = MqttToKafka()
-    subscriber.run()
+    asyncio.run(main())
