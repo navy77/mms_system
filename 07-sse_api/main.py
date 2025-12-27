@@ -27,7 +27,6 @@ async def kafka_stream(topic_name: str):
         group_id=f"group-{topic_name}-{uuid.uuid4()}",
         auto_offset_reset="latest",
         enable_auto_commit=True,
-
     )
     await consumer.start()
     try:

@@ -14,7 +14,7 @@ def get_data_all(div:str,process:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM data{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        query = f"SELECT * FROM iot_db.data{div}{process} WHERE event_time  BETWEEN '{start}' AND '{end}' ORDER BY event_time  DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -55,7 +55,8 @@ def get_data_by_mc(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
+        query = f"SELECT * FROM iot_db.data{div}{process} WHERE topic = 'data/{div}/{process}/{mc}' AND event_time BETWEEN '{start}' AND '{end}'ORDER BY event_time DESC"
+        print(query)
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows

@@ -85,8 +85,8 @@ class MQTTPublish:
             self.pub_status(1000)
             self.pub_alarm(1000)
             self.pub_esp32(1000)
-            time.sleep(0.1)
+            time.sleep(2)
 
 if __name__ == "__main__":
     publisher = MQTTPublish()
-    publisher.run(5000)
+    publisher.run(1000)

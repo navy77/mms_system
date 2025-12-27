@@ -69,6 +69,7 @@ app.include_router(summary.router,prefix="/summary",tags=["summary"])
 origins = [
     "http://localhost:3000",  
     "http://localhost:8000",
+    "http://192.168.0.191:8000",
       
 ]
 

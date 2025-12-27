@@ -11,7 +11,7 @@ def get_data_summary(div:str,process:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM data{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        query = f"SELECT * FROM iot_db.data{div}{process} WHERE event_time BETWEEN '{start}' AND '{end}' ORDER BY event_time DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -20,6 +20,7 @@ def get_data_summary(div:str,process:str):
         if not df_data.empty:
             df_data['mc_no'] = df_data['topic'].str.split("/").str[3]
             df_data_summary = data_summary(df_data)
+            print(df_data_summary)
             return df_data_summary.to_dict(orient="records")
         else:
             raise HTTPException(status_code=400, detail="Item not found")

@@ -6,7 +6,7 @@ HTTP : 8123 , TCP : 9000
 docker compose up -d
 
 ## create cluster database
-CREATE DATABASE iot_db ON CLUSTER replicated_cluster;
+CREATE DATABASE IF NOT EXISTS iot_db ON CLUSTER replicated_cluster;
 
 ## production data
 ### kafka engine 

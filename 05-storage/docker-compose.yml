@@ -2,64 +2,62 @@ version: '3'
 
 services:
   zookeeper:
-    image: 'bitnami/zookeeper:latest'
-    networks:
-      - ch_replicated
+    image: zookeeper:3.9
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+      - "2888:2888"
+      - "3888:3888"
     environment:
       - ALLOW_ANONYMOUS_LOGIN=yes
       - ZOOKEEPER_CLIENT_PORT=2181
-    ports:
-      - "2182:2181"
-      - "2888:2888"
-      - "3888:3888"
     restart: always
+
   clickhouse1:
     image: clickhouse/clickhouse-server:25.6
+    container_name: clickhouse1
+    user: root
     environment:
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: password
     ports:
-      - "8002:9000"
-      - "9123:8123"
-    mem_limit: 2g
+      - "8123:8123"
+      - "19001:9000"
+    env_file:
+      - .env 
+    volumes:
+      - ${CLICKHOUSE_DATA}/ch1_data:/var/lib/clickhouse
+      - ${CLICKHOUSE_DATA}/ch1_data:/var/logs/clickhouse-server
+      - ./config_replica1.xml:/etc/clickhouse-server/config.d/config.xml
+    depends_on:
+      - zookeeper
     ulimits:
-      nproc: 65535
       nofile:
         soft: 262144
         hard: 262144
-    networks:
-      - ch_replicated
-    depends_on:
-      - zookeeper
-    volumes:
-      - type: bind
-        source: ./config_replica1.xml
-        target: /etc/clickhouse-server/config.xml
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     restart: always
+
   clickhouse2:
     image: clickhouse/clickhouse-server:25.6
+    container_name: clickhouse2
+    user: root
     environment:
       CLICKHOUSE_USER: default
       CLICKHOUSE_PASSWORD: password
     ports:
-      - "8003:9000"
-      - "9124:8123"
-    mem_limit: 2g
+      - "8124:8123"
+      - "19002:9000"
+    env_file:
+      - .env 
+    volumes:
+      - ${CLICKHOUSE_DATA}/ch2_data:/var/lib/clickhouse
+      - ${CLICKHOUSE_DATA}/ch2_data:/var/logs/clickhouse-server
+      - ./config_replica2.xml:/etc/clickhouse-server/config.d/config.xml
+
+    depends_on:
+      - zookeeper
     ulimits:
-      nproc: 65535
       nofile:
         soft: 262144
         hard: 262144
-    networks:
-      - ch_replicated
-    depends_on:
-      - zookeeper
-    volumes:
-      - type: bind
-        source: ./config_replica2.xml
-        target: /etc/clickhouse-server/config.xml
     restart: always
-networks:
-  ch_replicated:
-    driver: bridge

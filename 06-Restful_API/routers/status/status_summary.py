@@ -34,7 +34,8 @@ def get_status_summary_duration(div:str,process:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM status{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        query = f"SELECT * FROM iot_db.status{div}{process} WHERE event_time BETWEEN '{start}' AND '{end}' ORDER BY event_time DESC"
+        print(query)
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -42,8 +43,8 @@ def get_status_summary_duration(div:str,process:str):
         df_status = pd.DataFrame(status)
         if not df_status.empty:
             df_status['mc_no'] = df_status['topic'].str.split("/").str[3]
-            df_status = df_status[['ts','mc_no','topic', 'status']]
-            df_status = df_status.sort_values(by='ts', ascending=False)
+            df_status = df_status[['event_time','mc_no','topic', 'status']]
+            df_status = df_status.sort_values(by='event_time', ascending=False)
             # call summary
             result = status_summary_duration(df_status)
             return result.to_dict(orient="records")

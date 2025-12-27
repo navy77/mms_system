@@ -55,6 +55,7 @@ class MqttToKafka:
             logging.warning("Connected to MQTT Broker")
         else:
             logging.error(f"Connection failed with code {rc}")
+            print(f"Connection failed with code {rc}")
 
     def on_message(self, client, topic, payload, qos, properties):
         try:
@@ -64,8 +65,10 @@ class MqttToKafka:
         except Exception as e:
             logging.error(f"Error on_message: {e}")
 
+
     def on_disconnect(self, client, packet, exc=None):
         logging.error('Disconnected from MQTT Broker')
+        print('Disconnected from MQTT Broker')
 
     async def start(self):
         await self.connect()
@@ -108,6 +111,7 @@ class MqttToKafka:
 
             except Exception as e:
                 logging.error(f"Error Kafka producer: {e}")
+                
 
             finally:
                 self.queue.task_done()
