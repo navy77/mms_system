@@ -6,35 +6,6 @@ import pytz
 
 router = APIRouter()
 
-@router.get("/{div}/{process}/")
-def get_alarm_current_all(div:str,process:str):
-    try:
-        query = f"SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY topic ORDER BY ts DESC)AS rn FROM iot_db.alarm{div}{process}) WHERE rn = 1"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        alarm = [dict(zip(column_names, row)) for row in rows]
-        df_alarm = pd.DataFrame(alarm)
-        if not df_alarm.empty:
-            df_alarm.drop(columns=['rn'],inplace=True)
-            df_alarm['mc_no'] = df_alarm['topic'].str.split("/").str[3]
-            df_alarm = df_alarm[['ts','mc_no','topic', 'status']]
-            # find device status
-            df_device = device_status(div,process)
-            df = pd.merge(df_device,df_alarm,on='mc_no',how='left')
-
-            df['status'] = df.apply(lambda row: row['status'] if row['device_status'] == 1 else 'error', axis=1)
-            df = df.fillna(0)
-            df = df[['ts','mc_no','topic', 'status']]
-            df['ts'] = pd.to_datetime(df['ts'])
-            df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
-            df = df.sort_values(by='ts', ascending=False)
-            return df.to_dict(orient="records")
-        else:
-            raise HTTPException(status_code=400, detail="Item not found")       
-    except:
-        raise HTTPException(status_code=400,detail="Item not found")
-
 @router.get("/{div}/{process}/{mc}")
 def get_alarm_current_by_mc(div:str,process:str,mc:str):
     try:
@@ -150,9 +121,12 @@ def device_status(div,process):
         df_mqtt['mc_no'] = df_mqtt['topic'].str.split("/").str[3]
         df_mqtt = df_mqtt[['ts','mc_no','topic','broker']]
         # find all mc from database
-        query_mc_no = f"SELECT mc_no FROM machine_tb WHERE process = '{process}'"
         conn = conn_postgres
+        query_project_id = f"SELECT project_id FROM project_tb WHERE process = '{process}'"
+        project_id = pd.read_sql_query(query_project_id,conn).iloc[0,0]
+        query_mc_no = f"SELECT mc_no FROM machine_tb WHERE project_id = '{project_id}'"
         df_mc_all = pd.read_sql_query(query_mc_no,conn)
+
         df = pd.merge(df_mc_all,df_mqtt,on='mc_no', how='left')
         df = df.fillna(0)
        
@@ -166,12 +140,9 @@ def device_status(div,process):
         df['diff'] = df['diff'].fillna(pd.Timedelta(-1))
         df['judge'] = df['diff'].apply(lambda x: 0 if x > pd.Timedelta(minutes=6) else 1)
         df['device_status'] = df.apply(lambda row: 1 if (row['broker'] == 1) & (row['judge']==1) else 0,axis=1)
-        # df.drop(columns=['ts','topic','diff','current_time','judge'],inplace=True)
         df = df[['mc_no','device_status']]
 
         return df
     except Exception as e:
         raise print(f"Cannot get device status {e}")
-
-
 

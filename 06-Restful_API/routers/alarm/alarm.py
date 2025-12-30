@@ -5,48 +5,6 @@ import pandas as pd
 import pytz
 
 router = APIRouter()
-####################### all machine #######################
-# get raw all alarm this month
-@router.get("/{div}/{process}")
-def get_alarm_all(div:str,process:str):
-    try:
-        start = datetime.now().strftime("%Y-%m-01 07:00:00")
-        end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        alarm = [dict(zip(column_names, row)) for row in rows]
-        df = pd.DataFrame(alarm)
-        if not df.empty:
-            df_alarm = calculate_alarm(df)
-            return df_alarm.to_dict(orient="records")
-        else:
-            raise HTTPException(status_code=400, detail="Item not found")
-    except  Exception as e:
-        print(f"Error fetching alarm data: {e}")
-        raise HTTPException(status_code=400, detail="Item not found")
-
-# get raw all alarm between date format %Y-%m-%d [2025-09-20]
-@router.get("/{div}/{process}/{start_date}/{end_date}")
-def get_alarm_by_date(div:str,process:str,start_date:str,end_date:str):
-    try:
-        start = f'{start_date} 07:00:00'
-        end = f'{end_date} 06:59:00'
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        alarm = [dict(zip(column_names, row)) for row in rows]
-        df = pd.DataFrame(alarm)
-        if not df.empty:
-            df_alarm = calculate_alarm(df)
-            return df_alarm.to_dict(orient="records")
-        else:
-            raise HTTPException(status_code=400, detail="Item not found")
-    except  Exception as e:
-        print(f"Error fetching alarm data: {e}")
-        raise HTTPException(status_code=400, detail="Item not found")
 
 ####################### specific machine #######################
 # get raw alarm by mc this month
@@ -111,7 +69,6 @@ def judge_selection(row):
         return 'reject'
 
 def calculate_alarm(df):
- 
     df["ts"] = pd.to_datetime(df["ts"])
     df['mc_no'] = df['topic'].str.split("/").str[3]
     df['org'] = df['status'].str.replace('_', '', regex=False)
@@ -121,7 +78,7 @@ def calculate_alarm(df):
     df = df.groupby(["mc_no","org"], group_keys=False).apply(apply_shift)
     df['judge'] = df.apply(judge_selection, axis=1)
     df.drop(['compare1','compare2'], axis=1, inplace=True)
-        
+
     # case normal ######################
     df1 = df.copy()
     df1 = df1[df1["judge"]=='normal']
@@ -160,4 +117,3 @@ def calculate_alarm(df):
     elif df_normal.empty and not df2.empty:
         df_final = df2
     return df_final
-

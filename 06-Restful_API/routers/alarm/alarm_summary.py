@@ -7,12 +7,12 @@ import pytz
 router = APIRouter()
 ####################### all machine #######################
 # get summary alarm duration
-@router.get("/{div}/{process}/duration")
-def get_alarm_summary_duration(div:str,process:str):
+@router.get("/duration/{div}/{process}/{mc}")
+def get_alarm_summary_duration(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -29,12 +29,12 @@ def get_alarm_summary_duration(div:str,process:str):
         raise HTTPException(status_code=400, detail="Item not found")
 
 # get summary alarm count time
-@router.get("/{div}/{process}/count")
-def get_alarm_summary_count(div:str,process:str):
+@router.get("/count/{div}/{process}/{mc}")
+def get_alarm_summary_count(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows

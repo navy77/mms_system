@@ -7,61 +7,18 @@ from fastapi.responses import StreamingResponse
 from io import StringIO
 
 router = APIRouter()
-####################### all machine #######################
-# get csv all alarm this month
-@router.get("/{div}/{process}")
-def get_alarm_all_csv(div:str,process:str):
-    try:
-        start = datetime.now().strftime("%Y-%m-01 07:00:00")
-        end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        alarm = [dict(zip(column_names, row)) for row in rows]
-        df = pd.DataFrame(alarm)
-        if not df.empty:
-            df_alarm = calculate_alarm(df)
-            buffer = StringIO()
-            df_alarm.to_csv(buffer, index=False)
-            return StreamingResponse(iter([buffer.getvalue()]),media_type="text/csv",headers={"Content-Disposition": f"attachment; filename=alarm_{div}{process}.csv"})
-        else:
-            raise HTTPException(status_code=400, detail="Item not found")
-    except  Exception as e:
-        print(f"Error fetching alarm data: {e}")
-        raise HTTPException(status_code=400, detail="Item not found")
 
-# get csv all alarm between date format %Y-%m-%d [2025-09-20]
-@router.get("/{div}/{process}/{start_date}/{end_date}")
-def get_alarm_by_date_csv(div:str,process:str,start_date:str,end_date:str):
-    try:
-        start = f'{start_date} 07:00:00'
-        end = f'{end_date} 06:59:00'
-        query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        alarm = [dict(zip(column_names, row)) for row in rows]
-        df = pd.DataFrame(alarm)
-        if not df.empty:
-            df_alarm = calculate_alarm(df)
-            buffer = StringIO()
-            df_alarm.to_csv(buffer, index=False)
-            return StreamingResponse(iter([buffer.getvalue()]),media_type="text/csv",headers={"Content-Disposition": f"attachment; filename=alarm_{div}{process}_{start_date}_{end_date}.csv"})
-        else:
-            raise HTTPException(status_code=400, detail="Item not found")
-    except  Exception as e:
-        print(f"Error fetching alarm data: {e}")
-        raise HTTPException(status_code=400, detail="Item not found")
-
-####################### specific machine #######################
 # get csv alarm by mc this month
 @router.get("/{div}/{process}/{mc}")
 def get_alarm_by_mc_csv(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")
         end = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
+        if mc == "all":
+            query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        else:
+            query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}'ORDER BY ts DESC"
+
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
@@ -84,7 +41,10 @@ def get_alarm_by_mc_date_csv(div:str,process:str,mc:str,start_date:str,end_date:
     try:
         start = f'{start_date} 07:00:00'
         end = f'{end_date} 06:59:00'
-        query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        if mc == "all":
+            query = f"SELECT * FROM alarm{div}{process} WHERE ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
+        else:
+            query = f"SELECT * FROM alarm{div}{process} WHERE topic = 'alarm/{div}/{process}/{mc}' AND ts BETWEEN '{start}' AND '{end}' ORDER BY ts DESC"
         result = client.query(query)
         column_names = result.column_names
         rows = result.result_rows
