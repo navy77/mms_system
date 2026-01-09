@@ -82,5 +82,3 @@ def status_summary_duration(df):
     df['ratio'] = df['ratio'].round(2)
     return df
 
-
-

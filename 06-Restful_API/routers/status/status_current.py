@@ -30,6 +30,9 @@ def get_status_current_by_mc(div:str,process:str,mc:str):
             df = df[['ts','mc_no','topic', 'status']]
             df['ts'] = pd.to_datetime(df['ts'])
             df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
+            df['status'] = df.apply(lambda row: row['status'] if row['status'] != 0 else 'no-data', axis=1)
+            df['topic'] = df.apply(lambda row: row['topic'] if row['topic'] != 0 else '-', axis=1)
+
             if mc != "all":
                 df = df[df['mc_no'] == mc]
             

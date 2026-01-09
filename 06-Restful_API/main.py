@@ -4,7 +4,7 @@ from routers.data import data,data_csv,data_summary
 from routers.status import status,status_summary,status_csv,status_current
 from routers.alarm import alarm,alarm_summary,alarm_current,alarm_csv
 
-# from routers.device import device,device_csv
+from routers.device import device,device_csv,device_current
 
 import logging
 import time
@@ -54,11 +54,10 @@ app.include_router(alarm_summary.router,prefix="/alarm_summary",tags=["alarm_sum
 app.include_router(alarm_current.router,prefix="/alarm_current",tags=["alarm_current"])
 app.include_router(alarm_csv.router,prefix="/alarm_csv",tags=["alarm_csv"])
 
-
 # # device api
-# app.include_router(device.router,prefix="/device",tags=["device"])
-# app.include_router(device_csv.router,prefix="/device_csv",tags=["device_csv"])
-
+app.include_router(device.router,prefix="/device",tags=["device"])
+app.include_router(device_csv.router,prefix="/device_csv",tags=["device_csv"])
+app.include_router(device_current.router,prefix="/device_current",tags=["device_current"])
 
 # add origins
 origins = [
@@ -71,7 +70,7 @@ origins = [
 # allow middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins, 
+    allow_origins=["*"], 
     allow_credentials=True,
     allow_methods=["*"], 
     allow_headers=["*"], 
