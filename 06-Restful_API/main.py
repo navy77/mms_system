@@ -59,13 +59,6 @@ app.include_router(device.router,prefix="/device",tags=["device"])
 app.include_router(device_csv.router,prefix="/device_csv",tags=["device_csv"])
 app.include_router(device_current.router,prefix="/device_current",tags=["device_current"])
 
-# add origins
-origins = [
-    "http://localhost:3000",  
-    "http://localhost:8000",
-    "http://192.168.0.191:8000",
-      
-]
 
 # allow middleware
 app.add_middleware(

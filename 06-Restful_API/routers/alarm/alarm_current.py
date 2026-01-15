@@ -28,8 +28,10 @@ def get_alarm_current_by_mc(div:str,process:str,mc:str):
             df = df[['ts','mc_no','topic', 'status']]
             df['ts'] = pd.to_datetime(df['ts'])
             df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
+            if mc != "all":
+                df = df[df['mc_no'] == mc]
+
             df = df.sort_values(by='ts', ascending=False)
-            df = df[df['mc_no'] == mc]
             if not df.empty:
                 return df.to_dict(orient="records")
             else:

@@ -92,16 +92,15 @@ class MQTTPublish:
     def run(self,msg_round):
         self.client.connect(self.mqtt_broker, self.mqtt_port, 60)
         for i in range(1,msg_round+1):
-            self.pub_data(50,100)
+            self.pub_data(50,1000)
             time.sleep(0.5)
-            self.pub_status(100)
+            self.pub_status(1000)
             time.sleep(0.5)
-            self.pub_alarm(100)
+            self.pub_alarm(1000)
             time.sleep(0.5)
-            self.pub_esp32(100)
-
+            self.pub_esp32(1000)
             time.sleep(5)
-            self.pub_alarm_closed(100)
+            self.pub_alarm_closed(1000)
             time.sleep(1)
 
 if __name__ == "__main__":
