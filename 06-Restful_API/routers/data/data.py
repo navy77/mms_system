@@ -7,7 +7,7 @@ router = APIRouter()
 
 ####################### specific machine #######################
 # get raw data by mc this month
-@router.get("/{div}/{process}/{mc}")
+@router.get("/{div}/{process}/{mc}") # :GET localhost:9000/data/mic/demo1/a1
 def get_data_by_mc(div:str,process:str,mc:str):
     try:
         start = datetime.now().strftime("%Y-%m-01 07:00:00")

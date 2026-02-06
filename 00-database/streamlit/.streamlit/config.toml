@@ -1,0 +1,12 @@
+[server]
+headless = true
+port = 8501
+enableCORS = true
+
+
+[theme]
+primaryColor = "#1674eeff" 
+backgroundColor = "#FFFFFF"
+font = "monospace"
+buttonRadius = "1rem"
+baseRadius = "large"

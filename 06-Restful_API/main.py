@@ -34,7 +34,6 @@ async def log_requests(request: Request, call_next):
         f"Status: {response.status_code} "
         f"Time: {process_time:.3f}s"
     )
-    
     return response
 
 # production data api

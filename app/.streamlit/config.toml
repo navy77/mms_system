@@ -8,5 +8,5 @@ enableCORS = true
 primaryColor = "#1674eeff" 
 backgroundColor = "#FFFFFF"
 font = "monospace"
-buttonRadius = "2rem"
+buttonRadius = "1rem"
 baseRadius = "large"

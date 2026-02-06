@@ -15,7 +15,6 @@ from pathlib import Path
 from clickhouse_connect import get_client
 import socket
 
-
 warnings.filterwarnings('ignore')
 
 def connect_postgres():
@@ -29,18 +28,6 @@ def connect_postgres():
             )
     except Exception as e:
         print(f"connect postgres error:{e}")
-
-def connect_mssql(server,user,password,database,port):
-    try:
-        return  pymssql.connect(
-                server=server,
-                user=user,
-                password=password,
-                database=database,
-                port=int(port)
-            )
-    except Exception as e:
-        print(f"connect mssql error:{e}")
 
 def execute_query(query,conn):
     try:
@@ -81,7 +68,7 @@ def check_partition(partition):
     except:
         return 0
 
-def insert_postgres(query):
+def insert_db(query):
     try:
         conn = connect_postgres()
         cursor = conn.cursor()
@@ -96,9 +83,8 @@ def insert_postgres(query):
         cursor.close()
         conn.close()
 
-def create_project(div):
+def generate_project_id(div):
     try:
-        # get last project id
         conn = connect_postgres()
         query = "select project_id from project_tb order by created_at desc"
         try:
@@ -118,61 +104,6 @@ def create_project(div):
         print(f"error insert project to db:{e}")
         return 0
     
-# @st.fragment(run_every="10s")
-def system_auto_refresh():
-    broker_status = check_port('192.168.0.191',1883)
-    kafka_status1 = check_port('192.168.0.191',29092)
-    kafka_status2 = check_port('192.168.0.191',39092)
-    kafka_status3 = check_port('192.168.0.191',49092)
-    if kafka_status1 or kafka_status2 or kafka_status3:
-        kafka_status = True
-    db_status = check_port('192.168.0.191',9123)
-    api_status = check_port('192.168.0.191',3000)
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        colored_metric("MQTT Broker", "Connected" if broker_status else "Disconnected", broker_status, key="broker_metric")
-    with col2:
-        colored_metric("Kafka", "Connected" if kafka_status else "Disconnected", kafka_status, key="kafka_metric")
-    with col3:
-        colored_metric("Database", "Connected" if db_status else "Disconnected", db_status, key="db_metric")
-    with col4:
-        colored_metric("API", "Connected" if api_status else "Disconnected", api_status, key="api_metric")
-
-# @st.fragment(run_every="10s")
-def project_overview():
-    # get total project
-    conn = connect_postgres()
-    query_project = f"SELECT project_id FROM project_tb"
-    df_project = execute_query(query_project,conn)
-    project_qty = len(df_project)
-
-    # get total machine
-    conn = connect_postgres()
-    query_mc = f"SELECT mc_no FROM machine_tb"
-    df_machine = execute_query(query_mc,conn)
-    machine_qty = len(df_machine)
-
-    # get System %EFF
-    # broker_status = check_port('192.168.0.191',1883)
-    # kafka_status1 = check_port('192.168.0.191',29092)
-    # kafka_status2 = check_port('192.168.0.191',39092)
-    # kafka_status3 = check_port('192.168.0.191',49092)
-    # if kafka_status1 or kafka_status2 or kafka_status3:
-    #     kafka_status = True
-    # db_status = check_port('192.168.0.191',9123)
-    
-    # sys_eff = sum([broker_status,kafka_status,db_status])/3*100
-
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        colored_metric2("Total Project", f"{project_qty} / 5", key="ttl_project")
-    with col2:
-        colored_metric2("Total Machine", f"{machine_qty} / 1000", key="ttl_machine")
-    with col3:
-        colored_metric2("System  %EFF", f"100 %", key="overall_sys")         
-    with col4:
-        colored_metric2("Network  %EFF", "100 %", key="overall_network")
-
 def check_port(host, port, timeout=2):
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -182,81 +113,6 @@ def check_port(host, port, timeout=2):
         return True
     except (socket.timeout, ConnectionRefusedError, OSError):
         return False
-
-def colored_metric(label, value, status, key):
-    color = "#b6d7a8" if status == True else "#ea9999" 
-    st.markdown(
-        f"""
-        <div style="
-            background-color: {color};
-            color: black;
-            padding: 10px;
-            border-radius: 15px;
-            text-align: center;
-            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
-            margin: 10px;
-        ">
-            <h4 style="margin:0;">{label}</h4>
-            <p style="font-size:24px; margin:0;">{value}</p>
-        </div>
-        """,
-        unsafe_allow_html=True)
-
-def colored_metric2(label, value, key):
-    color = "#ffffff"
-    st.markdown(
-        f"""
-        <div style="
-            background-color: {color};
-            color: black;
-            padding: 10px;
-            border-radius: 15px;
-            text-align: center;
-            box-shadow: 2px 2px 8px rgba(0,0,0,0.2);
-            margin: 10px;
-        ">
-            <h4 style="margin:0;">{label}</h4>
-            <p style="font-size:24px; margin:0;">{value}</p>
-        </div>
-        """,
-        unsafe_allow_html=True)
-
-def dashboard():
-    st.subheader("Systems")
-    system_auto_refresh()
-    st.markdown("---")
-    st.subheader("Project Overview")
-    project_overview()
-    ################################################################################
-
-
-    #######################################################################################
-
-    st.write("---")
-    conn = connect_postgres()
-    query_project_select = "SELECT project_id,process FROM project_tb "
-    df_process = execute_query(query_project_select,conn)
-    if len(df_process) > 0:
-        col1,col2,col3 = st.columns(3)
-        with col1:
-            process_option = df_process['process'].tolist()
-            process_select = st.selectbox("Please select project",process_option,key='process_select')
-
-            project_id_select = df_process[df_process['process'] == process_select]
-            project_id_select = project_id_select.iloc[0,0]
-
-        # qty machine
-        conn = connect_postgres()
-        query_mc_select = f"SELECT mc_no FROM machine_tb WHERE project_id ='{project_id_select}'"
-        df_machine_select = execute_query(query_mc_select,conn)
-        machine_qty = len(df_machine_select)
-
-        e,f,g,h= st.columns(4)
-        e.metric("Process", process_select, border=True)
-        f.metric("Total Machine", machine_qty, border=True)
-
-        g.metric("Overall System  %EFF", "100 %", border=True)
-        h.metric("Overall Network  %EFF", "100 %", border=True) 
 
 def restart_container(container_name):
     try:

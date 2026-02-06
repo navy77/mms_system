@@ -8,5 +8,5 @@ services:
     privileged: true
     volumes:
       - ./.env:/app/.env
-      - ./log/mqtt_to_kafka.log:/app/log/mqtt_to_kafka.log
+      - ./log:/app/log
     restart: always
