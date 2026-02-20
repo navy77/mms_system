@@ -2,7 +2,7 @@
 headless = true
 port = 8501
 enableCORS = true
-
+runOnSave = true
 
 [theme]
 primaryColor = "#1674eeff" 

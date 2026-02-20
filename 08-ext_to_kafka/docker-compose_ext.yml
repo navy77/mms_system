@@ -1,0 +1,31 @@
+version: '3'
+services:
+  ext_to_kafka:
+    image: mic/ext_to_kafka:1.0.0
+    container_name: 'ext_to_kafka'
+    environment:
+      - TZ=Asia/Bangkok
+    privileged: true
+    volumes:
+      - ./.env:/app/.env
+      - ./log:/app/log
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "2"
+    command: ["python", "ext_to_kafka.py"]
+
+  ofelia:
+    image: mcuadros/ofelia:latest
+    privileged: true
+    container_name: 'ofelia'
+    restart: always
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./config.ini:/etc/ofelia/config.ini
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "100m"
+        max-file: "2"

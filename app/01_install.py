@@ -75,6 +75,7 @@ def generate_project_id(div,process):
         df = conn.query(query_2,ttl=60)
         if df.empty:
             project_id = f"{div}1"
+            msg = ''
         else:
             last_project_id = df.iloc[0].values[0]
             project_id = int(last_project_id[3:5])+1
@@ -92,6 +93,8 @@ def add_datasource():
         st.session_state.mqtt_server = ''
     if 'kafka_server' not in st.session_state:
         st.session_state.kafka_server = ''
+    if 'kafka_partition' not in st.session_state:
+        st.session_state.kafka_partition = 0
     if 'db_server' not in st.session_state:
         st.session_state.db_server = ''
     if 'db_port' not in st.session_state:
@@ -111,17 +114,25 @@ def add_datasource():
                 conn_mqtt(mqtt_server_input)
 
             kafka_server_input = st.text_input("KAFKA Server",value=st.session_state.kafka_server)
+            kafka_partition = st.number_input("kafka partition",min_value=0,max_value=9,step=1,value=st.session_state.kafka_partition)
+            
             kafka_check = st.form_submit_button("✅Test KAFKA Connectionn", type="secondary")
+            
             if kafka_check:
                 conn_kafka(kafka_server_input)
-
-            db_server_input = st.text_input("Database Server",value=st.session_state.db_server)
-            db_port_input = st.text_input("Database Port",value=st.session_state.db_port,placeholder='')
-            db_user_input = st.text_input("Database Username",value=st.session_state.db_user,placeholder='')
-            df_password_input = st.text_input("Database Password",value=st.session_state.db_password,type="password",placeholder='')
-            db_check = st.form_submit_button("✅Test Database Connectionn", type="secondary")
-            if db_check:
-                conn_postgres(db_server_input,db_port_input,db_user_input,df_password_input)
+                check_kafka_partition_free = check_partition(kafka_partition)
+                if check_kafka_partition_free == 0:
+                    st.error("Kafka partition already used", icon="❌")
+                    time.sleep(1)
+                    st.rerun()
+                    
+            # db_server_input = st.text_input("Database Server",value=st.session_state.db_server)
+            # db_port_input = st.text_input("Database Port",value=st.session_state.db_port,placeholder='')
+            # db_user_input = st.text_input("Database Username",value=st.session_state.db_user,placeholder='')
+            # df_password_input = st.text_input("Database Password",value=st.session_state.db_password,type="password",placeholder='')
+            # db_check = st.form_submit_button("✅Test Database Connectionn", type="secondary")
+            # if db_check:
+            #     conn_postgres(db_server_input,db_port_input,db_user_input,df_password_input)
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
@@ -132,13 +143,15 @@ def add_datasource():
         with col3:
             next_btn = st.form_submit_button("Next ➡️",use_container_width=True)
             if next_btn:
-                if mqtt_server_input != "" and kafka_server_input != ""  and db_server_input !=""  and db_port_input !="" and db_user_input !="" and df_password_input !="":
+                
+                # if mqtt_server_input != "" and kafka_server_input != "" and check_kafka_partition_free == 1 and db_server_input !=""  and db_port_input !="" and db_user_input !="" and df_password_input !="":
+                if mqtt_server_input != "" and kafka_server_input != "":
                     st.session_state.mqtt_server = mqtt_server_input
                     st.session_state.kafka_server = kafka_server_input
-                    st.session_state.db_server = db_server_input
-                    st.session_state.db_port = db_port_input
-                    st.session_state.db_user = db_user_input
-                    st.session_state.db_password = df_password_input
+                    # st.session_state.db_server = db_server_input
+                    # st.session_state.db_port = db_port_input
+                    # st.session_state.db_user = db_user_input
+                    # st.session_state.db_password = df_password_input
                     st.session_state.step = 4
                     st.rerun()
                 else:
@@ -173,6 +186,22 @@ def conn_kafka(ip):
     except Exception as e:
         st.error("Cannot connected KAFKA broker", icon="❌")
 
+def check_partition(partition):
+    query = f"select kafka_partition from kafka_tb"
+    try:
+        df = conn.query(query,ttl=60)
+        if df.empty:
+            return 1
+        else:
+            df = df.drop_duplicates()
+            partition_list = df['kafka_partition'].tolist()
+            if partition in partition_list:
+                return 0
+            else:
+                return 1
+    except:
+        return 0
+
 def conn_postgres(ip,port,user,pwd):
     try:
         conn = psycopg2.connect(
@@ -197,7 +226,6 @@ def insert_postgres(query):
         return 1
 
     except Exception as e:
-        print(e)
         st.error(f"Insert failed: {e}", icon="❌")
         return 0
 
@@ -333,28 +361,46 @@ def add_method():
     if 'dbext_tb_name' not in st.session_state:
         st.session_state.dbext_tb_name = ''
 
+    df = pd.DataFrame(st.session_state.params_list)
 
     with st.form("step6_form", clear_on_submit=False):
         st.subheader("Step 6: Calculation Method")
         col1, col2 = st.columns(2)
         with col1:
-            calculate_select = st.selectbox('Select calculate method',('Group data by factor','All data record','Group data by factor && Combine with external data'),key='calculate_select')
-            calculate_dict = {
-                "Group data by factor":1,
-                "All data record":2,
-                "Group data by factor && Combine with external data":3
-            }
-            calculate_select_value = calculate_dict.get(calculate_select)
-            
-            df = pd.DataFrame(st.session_state.params_list) 
-            if calculate_select_value == 1 or calculate_select_value == 3:
-                if len(df[df["DataType"] == "col_string"]) > 0:
-                    df = df[df["DataType"] == "col_string"]
-                    factor = df["Params"].tolist()
-                    calculate_factor = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
-                    st.session_state.factor = calculate_factor
+            if len(df[df["DataType"] == "col_string"]) > 0:
+                calculate_select = st.selectbox('Select calculate method',('Group data by factor','All data record','Group data by factor && Combine with external data'),key='calculate_select')
+                calculate_dict = {
+                    "Group data by factor":1,
+                    "All data record":2,
+                    "Group data by factor && Combine with external data":3
+                }
+                calculate_select_value = calculate_dict.get(calculate_select)
+                
+                
+                if calculate_select_value == 1 or calculate_select_value == 3:
+                    if len(df[df["DataType"] == "col_string"]) > 0:
+                        df = df[df["DataType"] == "col_string"]
+                        factor = df["Params"].tolist()
+                        calculate_factor = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
+                        st.session_state.factor = calculate_factor
 
-            st.session_state.calculate = calculate_select_value
+                st.session_state.calculate = calculate_select_value
+            
+            else:
+                calculate_select = st.selectbox('Select calculate method',('Group data by factor','All data record'),key='calculate_select')
+                calculate_dict = {
+                    "Group data by factor":1,
+                    "All data record":2
+                }
+                calculate_select_value = calculate_dict.get(calculate_select)
+                
+                if calculate_select_value == 1 or calculate_select_value == 3:
+                    if len(df[df["DataType"] == "col_string"]) > 0:
+                        df = df[df["DataType"] == "col_string"]
+                        factor = df["Params"].tolist()
+                        calculate_factor = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
+                        st.session_state.factor = calculate_factor
+                st.session_state.calculate = calculate_select_value      
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
@@ -383,6 +429,8 @@ def add_external():
         st.session_state.dbext_name = ''
     if 'dbext_tb_name' not in st.session_state:
         st.session_state.dbext_tb_name = ''
+    if 'dbext_col_name_list' not in st.session_state:
+        st.session_state.dbext_col_name_list = ''
 
     with st.form("step7_form", clear_on_submit=False):
         st.subheader("Step 7: Add external database")
@@ -390,6 +438,19 @@ def add_external():
         with col1:
             dbext_db_input = st.text_input("Database Name",value=st.session_state.dbext_name,placeholder='your database')  
             dbext_tb_input = st.text_input("Table Name",value=st.session_state.dbext_tb_name,placeholder='your table')
+
+            df = pd.DataFrame(st.session_state.params_list) 
+            if len(df[df["DataType"] == "col_string"]) > 0:
+                df = df[df["DataType"] == "col_string"]
+                factor = df["Params"].tolist()
+                dbext_col_input = st.multiselect('Select factor fot separate group data (max 5)',factor,key='keyword_separate_group_data',max_selections = 5)
+            st.session_state.dbext_col_name_list = dbext_col_input
+
+        with col2:
+            if st.session_state.dbext_col_name_list:
+                st.text("External column name")
+                ext_col_str = ",".join(st.session_state.dbext_col_name_list)
+                st.text(ext_col_str)
 
         col1, col2, col3 = st.columns([1, 5, 1])
         with col1:
@@ -411,7 +472,7 @@ def add_external():
             st.rerun()
 
 def add_schedule():
-    error_message = None
+    error_message = ''
     if 'schedule_data' not in st.session_state:
         st.session_state.schedule_data = ''
     if 'schedule_status' not in st.session_state:
@@ -442,47 +503,202 @@ def add_schedule():
             next_btn = st.form_submit_button("Finish 🎉",use_container_width=True)
             if next_btn:
                 error_message = final_config()
+        if error_message == (None, None, None, None, None, None):
+            progress_text = "Operation in progress. Please wait."
+            my_bar = st.progress(0, text=progress_text)
+            for percent_complete in range(100):
+                time.sleep(0.05)
+                my_bar.progress(percent_complete + 1, text=progress_text)
+            time.sleep(1)
+            my_bar.empty()
 
-        if error_message == 0:
             st.success("Project install successfully") 
             time.sleep(1)
             st.session_state.step = 1
             st.session_state.clear()
             st.rerun()
-
-        elif error_message !="" and error_message != None:
-            st.error(error_message, icon="❌")
+        elif error_message:
+            st.error(f"Project install failed: {error_message}", icon="❌")
             time.sleep(1)
+            st.session_state.step = 1
+            st.session_state.clear()
             st.rerun()
 
-def projec_tb():
+def project_tb():
     try:
-                project_id = st.session_state.projec
-                
-                t_id
-        div_name = st.session_state.div_name
-        process_name =  st.session_state.process
-        mqtt_server = st.session_state.mqtt_server
-        kafka_server = st.session_state.kafka_server
-
-def final_config():
-    try:
-        ##############################################################################
-        # insert project_tb
         project_id = st.session_state.project_id
         div_name = st.session_state.div_name
         process_name =  st.session_state.process
         mqtt_server = st.session_state.mqtt_server
         kafka_server = st.session_state.kafka_server
 
-        query1 = f"INSERT INTO project_tb (project_id, div_name, process, init_project, init_db,mqtt_server,kafka_server, created_at)\
+        query = f"INSERT INTO project_tb (project_id, div_name, process, init_project, init_db,mqtt_server,kafka_server, created_at)\
             VALUES('{project_id}','{div_name}','{process_name}', True, True,'{mqtt_server}','{kafka_server}', CURRENT_TIMESTAMP);"
-        insert_postgres(query1)
+        insert_postgres(query)
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def machine_tb():
+    try:
+        project_id = st.session_state.project_id
+        mc_list = st.session_state.mc_no_list
+        for mc in mc_list:
+            query = f"INSERT INTO machine_tb (machine_id, project_id, mc_no, created_at) \
+                VALUES(nextval('machine_tb_machine_id_seq'::regclass), '{project_id}','{mc}', CURRENT_TIMESTAMP);"
+            insert_postgres(query)  
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def col_name_tb():
+    try:
+        project_id = st.session_state.project_id
+        params_list = st.session_state.params_list
+        df_params_list = pd.DataFrame(params_list)
+        param_dfl = {
+            "Params":["mc_no","process","mac_id","broker","modbus","device_status","rssi"],
+            "DataType":["col_string_dfl","col_string_dfl","col_string_dfl","col_float_dfl","col_float_dfl","col_float_dfl","col_float_dfl"]
+        }
+        df_params_dfl = pd.DataFrame(param_dfl)
+        df_params = pd.concat([df_params_dfl,df_params_list])
+
+        for index, row in df_params.iterrows():
+            query = f"INSERT INTO col_name_tb (col_name_id, project_id, col_type, col_name, created_at) \
+                VALUES(nextval('col_name_tb_col_name_id_seq'::regclass), '{project_id}', '{row['DataType']}', '{row['Params']}', CURRENT_TIMESTAMP)"
+            insert_postgres(query) 
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def calculate_tb():
+    try:
+        project_id = st.session_state.project_id
+        calculate_select_value = st.session_state.calculate
+        calculate_factor = st.session_state.factor
+        for factor in calculate_factor:
+            query = f"INSERT INTO calculate_tb (calculate_id, project_id, data_type, calculate_no, calculate_factor, created_at) \
+                VALUES(nextval('calculate_tb_calculate_id_seq'::regclass), '{project_id}', 'data', '{calculate_select_value}', '{factor}', CURRENT_TIMESTAMP)"
+            insert_postgres(query)
 
     except Exception as e:
-        print(f"cannot create project:{e}")
-        error_message = f"cannot create project:{e}"
+        error_message = e
         return error_message
+
+def schedule_tb():
+    try:
+        project_id = st.session_state.project_id
+        schedule_data = st.session_state.schedule_data
+        schedule_status = st.session_state.schedule_status
+        schedule_alarm = st.session_state.schedule_alarm
+
+        query1 = f"INSERT INTO schedule_tb (schedule_id, project_id, data_type, schedule, created_at)\
+                VALUES(nextval('schedule_tb_schedule_id_seq'::regclass), '{project_id}', 'data', '{schedule_data}', CURRENT_TIMESTAMP) "
+        
+        query2 = f"INSERT INTO schedule_tb (schedule_id, project_id, data_type, schedule, created_at)\
+                VALUES(nextval('schedule_tb_schedule_id_seq'::regclass), '{project_id}', 'status', '{schedule_status}', CURRENT_TIMESTAMP) "
+        
+        query3 = f"INSERT INTO schedule_tb (schedule_id, project_id, data_type, schedule, created_at)\
+                VALUES(nextval('schedule_tb_schedule_id_seq'::regclass), '{project_id}', 'alarm', '{schedule_alarm}', CURRENT_TIMESTAMP) "
+        insert_postgres(query1) 
+        insert_postgres(query2) 
+        insert_postgres(query3)
+    except Exception as e:
+        error_message = e
+        return error_message
+    
+def record_tb():
+    try:
+        project_id = st.session_state.project_id
+        process_name = st.session_state.process
+        div_name = st.session_state.div_name
+        db_name = f"{div_name}-IIOT_db"
+        db_server = st.session_state.db_server
+        db_port = st.session_state.db_port
+        db_user = st.session_state.db_user
+        db_password = st.session_state.db_password
+
+        data_type_list = ['data','status','alarm']
+        for data_type in data_type_list:
+            query = f"INSERT INTO record_tb (record_id, project_id, db_server, db_port, db_user, db_password, db_name, data_type, tb_name, created_at)\
+                VALUES(nextval('record_tb_record_id_seq'::regclass), '{project_id}', '{db_server}', '{db_port}', '{db_user}', '{db_password}', '{db_name}',  '{data_type}', '{data_type}_{process_name}', CURRENT_TIMESTAMP)"
+            insert_postgres(query)
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def kafka_tb():
+    try:
+        project_id = st.session_state.project_id
+        div_name = st.session_state.div_name
+        process_name =  st.session_state.process
+
+        kafka_type_list = ['data','data','status','status','alarm','alarm']
+        kafka_partition = st.session_state.kafka_partition
+        for kafka_type in kafka_type_list:
+            query = f"INSERT INTO kafka_tb (kafka_id, project_id, data_type, kafka_topic, kafka_partition, previous_offset, created_at) \
+                VALUES(nextval('kafka_tb_kafka_id_seq'::regclass), '{project_id}', '{kafka_type}', 'k_{kafka_type}{div_name}{process_name}', '{kafka_partition}', 0, CURRENT_TIMESTAMP)"
+            insert_postgres(query)
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def external_tb():
+    try:
+        project_id = st.session_state.project_id
+        external_db = st.session_state.dbext_name
+        external_tb = st.session_state.dbext_tb_name
+
+        if external_db != None:
+            query = f"INSERT INTO external_tb (external_id, project_id, external_db, external_tb, created_at) \
+                VALUES(nextval('external_tb_external_id_seq'::regclass), '{project_id}','{external_db}','{external_tb}', CURRENT_TIMESTAMP)"
+            insert_postgres(query)
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def external_col_tb():
+    try:
+        project_id = st.session_state.project_id
+        dbext_col_name_list = st.session_state.dbext_col_name_list
+        for col in dbext_col_name_list:
+            query = f"INSERT INTO external_col_tb (external_col_id, project_id, external_col, created_at) \
+                VALUES(nextval('machine_tb_machine_id_seq'::regclass), '{project_id}','{col}', CURRENT_TIMESTAMP);"
+            insert_postgres(query)  
+    except Exception as e:
+        error_message = e
+        return error_message
+
+def final_config():
+    # try:
+    # insert project_tb
+    error_project_tb = project_tb()
+    # insert mc no
+    error_machine_tb = machine_tb()
+    # insert column
+    error_col_name_tb = col_name_tb()
+    # insert calculate
+    error_calculate_tb = calculate_tb()
+    # insert schedule
+    error_schedule_tb = schedule_tb()
+    # insert kafka topic
+    error_kafka_tb = kafka_tb()
+
+    if st.session_state.factor == 3:
+        # insert external_tb
+        error_external_tb = external_tb()
+        # insert external_col_tb
+        error_external_col_tb = external_col_tb()
+        return (error_project_tb,error_machine_tb,error_col_name_tb,error_calculate_tb,
+                error_schedule_tb,error_kafka_tb,error_external_tb,error_external_col_tb)
+    else:
+        return (error_project_tb,error_machine_tb,error_col_name_tb,error_calculate_tb,
+                error_schedule_tb,error_kafka_tb)
+        
+    # except Exception as e:
+    #     print(f"cannot create project:{e}")
+    #     error_message = f"cannot create project:{e}"
+    #     return error_message
 
 def main():
     if "step" not in st.session_state:
@@ -511,12 +727,10 @@ def main():
             add_method()
         # STEP 7
         elif st.session_state.step == 7:
-
             add_external()
         # STEP 8
         elif st.session_state.step == 8:
             add_schedule()
-
 
 if __name__ == "__main__":
     warnings.filterwarnings('ignore')

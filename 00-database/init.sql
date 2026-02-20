@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS record_tb (
     db_user VARCHAR(20),
     db_password VARCHAR(20),
     db_name VARCHAR(20),
-    db_type VARCHAR(1),
     data_type VARCHAR(20),
     tb_name VARCHAR(20),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -61,13 +60,13 @@ CREATE TABLE IF NOT EXISTS external_tb (
     FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
 );
 
--- CREATE TABLE IF NOT EXISTS external_col_tb (
---     external_col_id SERIAL PRIMARY KEY,
---     project_id VARCHAR(20),
---     external_col VARCHAR(20),
---     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
---     FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
--- );
+CREATE TABLE IF NOT EXISTS external_col_tb (
+    external_col_id SERIAL PRIMARY KEY,
+    project_id VARCHAR(20),
+    external_col VARCHAR(20),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (project_id) REFERENCES project_tb(project_id) ON DELETE CASCADE
+);
 
 CREATE TABLE IF NOT EXISTS calculate_tb (
     calculate_id SERIAL PRIMARY KEY,
@@ -90,69 +89,69 @@ CREATE TABLE IF NOT EXISTS schedule_tb (
 );
 -- demo insert
 -- INSERT project
-INSERT INTO public.project_tb
-(project_id, div_name, process, init_project, init_db)
-VALUES
-  ('mic1', 'mic', 'demo1', True, True);
+-- INSERT INTO public.project_tb
+-- (project_id, div_name, process, init_project, init_db)
+-- VALUES
+--   ('mic1', 'mic', 'demo1', True, True);
 
--- INSERT record_tb
-INSERT INTO public.record_tb
-(project_id, db_name, data_type, tb_name)
-VALUES
-  ('mic1', 'iiot_db', 'data', 'production_demo1'),
-  ('mic1', 'iiot_db', 'status', 'status_demo1'),
-  ('mic1', 'iiot_db', 'alarm', 'alarm_demo1');
+-- -- INSERT record_tb
+-- INSERT INTO public.record_tb
+-- (project_id, db_name, data_type, tb_name)
+-- VALUES
+--   ('mic1', 'iiot_db', 'data', 'production_demo1'),
+--   ('mic1', 'iiot_db', 'status', 'status_demo1'),
+--   ('mic1', 'iiot_db', 'alarm', 'alarm_demo1');
 
--- INSERT kafka_tb
-INSERT INTO public.kafka_tb
-(project_id, data_type, kafka_topic, kafka_partition, previous_offset)
-VALUES
-  ('mic1', 'data', 'k_datamicdemo1', 0, 0),
-  ('mic1', 'data', 'k_mqttmicdemo1', 0, 0),
-  ('mic1', 'status', 'k_statusmicdemo1', 0, 0),
-  ('mic1', 'status', 'k_mqttmicdemo1', 0, 0),
-  ('mic1', 'alarm', 'k_alarmmicdemo1', 0, 0),
-  ('mic1', 'alarm', 'k_mqttmicdemo1', 0, 0);
+-- -- INSERT kafka_tb
+-- INSERT INTO public.kafka_tb
+-- (project_id, data_type, kafka_topic, kafka_partition, previous_offset)
+-- VALUES
+--   ('mic1', 'data', 'k_datamicdemo1', 0, 0),
+--   ('mic1', 'data', 'k_mqttmicdemo1', 0, 0),
+--   ('mic1', 'status', 'k_statusmicdemo1', 0, 0),
+--   ('mic1', 'status', 'k_mqttmicdemo1', 0, 0),
+--   ('mic1', 'alarm', 'k_alarmmicdemo1', 0, 0),
+--   ('mic1', 'alarm', 'k_mqttmicdemo1', 0, 0);
 
--- INSERT machine_tb
-INSERT INTO public.machine_tb
-(project_id, mc_no)
-VALUES
-  ('mic1', 'a1'),
-  ('mic1', 'a2'),
-  ('mic1', 'a3'),
-  ('mic1', 'a4');
+-- -- INSERT machine_tb
+-- INSERT INTO public.machine_tb
+-- (project_id, mc_no)
+-- VALUES
+--   ('mic1', 'a1'),
+--   ('mic1', 'a2'),
+--   ('mic1', 'a3'),
+--   ('mic1', 'a4');
 
--- INSERT col_name_tb
-INSERT INTO public.col_name_tb
-(project_id, col_type, col_name)
-VALUES
-  ('mic1', 'col_string_dfl','mc_no'),
-  ('mic1', 'col_string_dfl','process'),
-  ('mic1', 'col_string_dfl','mac_id'),
-  ('mic1', 'col_string','lot'),
-  ('mic1', 'col_string','model'),
-  ('mic1', 'col_float_dfl','broker'),
-  ('mic1', 'col_float_dfl','modbus'),
-  ('mic1', 'col_float_dfl','device_status'),
-  ('mic1', 'col_float','data1'),
-  ('mic1', 'col_float','data2'),
-  ('mic1', 'col_float','data3'),
-  ('mic1', 'col_float','data4'),
-  ('mic1', 'col_float','data5'),
-  ('mic1', 'col_float','data6'),
-  ('mic1', 'col_float','data7'),
-  ('mic1', 'col_float','data8'),
-  ('mic1', 'col_float','data9'),
-  ('mic1', 'col_float','data10');
+-- -- INSERT col_name_tb
+-- INSERT INTO public.col_name_tb
+-- (project_id, col_type, col_name)
+-- VALUES
+--   ('mic1', 'col_string_dfl','mc_no'),
+--   ('mic1', 'col_string_dfl','process'),
+--   ('mic1', 'col_string_dfl','mac_id'),
+--   ('mic1', 'col_string','lot'),
+--   ('mic1', 'col_string','model'),
+--   ('mic1', 'col_float_dfl','broker'),
+--   ('mic1', 'col_float_dfl','modbus'),
+--   ('mic1', 'col_float_dfl','device_status'),
+--   ('mic1', 'col_float','data1'),
+--   ('mic1', 'col_float','data2'),
+--   ('mic1', 'col_float','data3'),
+--   ('mic1', 'col_float','data4'),
+--   ('mic1', 'col_float','data5'),
+--   ('mic1', 'col_float','data6'),
+--   ('mic1', 'col_float','data7'),
+--   ('mic1', 'col_float','data8'),
+--   ('mic1', 'col_float','data9'),
+--   ('mic1', 'col_float','data10');
 
 
--- INSERT calculate_tb
-INSERT INTO public.calculate_tb
-(project_id, data_type, calculate_no,calculate_factor)
-VALUES
-  ('mic1', 'data','1','lot'),
-  ('mic1', 'data','1','model');
+-- -- INSERT calculate_tb
+-- INSERT INTO public.calculate_tb
+-- (project_id, data_type, calculate_no,calculate_factor)
+-- VALUES
+--   ('mic1', 'data','1','lot'),
+--   ('mic1', 'data','1','model');
 
 
 -- SQL
