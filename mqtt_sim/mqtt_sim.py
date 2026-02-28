@@ -78,8 +78,10 @@ class MQTTPublish:
 
     def pub_esp32(self,qty_topic):
         for i in range(1,qty_topic+1):
-            broker = random.randrange(2)
-            modbus = random.randrange(2)
+            # broker = random.randrange(2)
+            broker = 1
+            # modbus = random.randrange(2)
+            modbus = 1
             mac_id = f"mac-{random.randrange(10)}"
             message_esp32 = {
                 "broker": broker,
@@ -92,16 +94,16 @@ class MQTTPublish:
     def run(self,msg_round):
         self.client.connect(self.mqtt_broker, self.mqtt_port, 60)
         for i in range(1,msg_round+1):
-            self.pub_data(50,1000)
+            self.pub_data(50,1)
             time.sleep(0.5)
-            self.pub_status(1000)
+            self.pub_status(1)
             time.sleep(0.5)
-            self.pub_alarm(1000)
+            self.pub_alarm(1)
             time.sleep(0.5)
-            self.pub_esp32(1000)
-            time.sleep(5)
-            self.pub_alarm_closed(1000)
-            time.sleep(1)
+            self.pub_esp32(1)
+            time.sleep(0.5)
+            self.pub_alarm_closed(1)
+            time.sleep(0.5)
 
 if __name__ == "__main__":
     publisher = MQTTPublish()

@@ -503,7 +503,7 @@ def add_schedule():
             next_btn = st.form_submit_button("Finish 🎉",use_container_width=True)
             if next_btn:
                 error_message = final_config()
-        if error_message == (None, None, None, None, None, None):
+        if error_message == (None, None, None, None, None, None,None, None):
             progress_text = "Operation in progress. Please wait."
             my_bar = st.progress(0, text=progress_text)
             for percent_complete in range(100):
@@ -669,6 +669,107 @@ def external_col_tb():
         error_message = e
         return error_message
 
+def create_db_postgres():
+    db_name = os.getenv("POSTGRES_DB")
+    script_db = f"""CREATE SCHEMA IF NOT EXISTS {db_name};"""
+    try:
+        conn = psycopg2.connect(
+            host=os.getenv("POSTGRES_HOST"),
+            port=os.getenv("POSTGRES_PORT"),
+            user=os.getenv("POSTGRES_USER"),
+            password=os.getenv("POSTGRES_PASSWORD")
+        )
+        conn.autocommit = True
+        cursor = conn.cursor()
+        # create db
+        cursor.execute(script_db)
+    except Exception as e:
+        print(f"error create database:{e}")
+        error_message = f"error create database:{e}"
+        return error_message
+    finally:
+        cursor.close()
+        conn.close()
+
+def create_table_postgres():
+    db_name = os.getenv("POSTGRES_DB")
+    process_name = st.session_state.process
+    # insert column
+    params_list = st.session_state.params_list
+    df_params_list = pd.DataFrame(params_list)
+    param_dfl = {
+        "Params":["mc_no","process","mac_id","broker","modbus","device_status"],
+        "DataType":["col_string_dfl","col_string_dfl","col_string_dfl","col_float_dfl","col_float_dfl","col_float_dfl"]
+    }
+    df_params_dfl = pd.DataFrame(param_dfl)
+    df = pd.concat([df_params_dfl,df_params_list])
+
+    # status
+    script1 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.status_{process_name} (
+        register_at TIMESTAMP  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device TIMESTAMP,
+        mc_no VARCHAR(20),
+        process VARCHAR(20),
+        mac_id VARCHAR(20),
+        broker FLOAT,
+        modbus FLOAT,
+        device_status FLOAT,
+        status VARCHAR(20));
+        """
+    # alarm
+    script2 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.alarm_{process_name} (
+        register_at TIMESTAMP  DEFAULT CURRENT_TIMESTAMP,
+        timestamp_device TIMESTAMP,
+        mc_no VARCHAR(20),
+        process VARCHAR(20),
+        mac_id VARCHAR(20),
+        broker FLOAT,
+        modbus FLOAT,
+        device_status FLOAT,
+        status VARCHAR(20));
+        """
+    # data
+    mapping = {
+    "col_string_dfl": "VARCHAR(20)",
+    "col_string": "VARCHAR(20)",
+    "col_float_dfl": "FLOAT",
+    "col_float": "FLOAT"}
+    df["SQL_Type"] = df["DataType"].map(mapping)
+
+    sql_cols = ",\n  ".join([f"{row.Params} {row.SQL_Type}" for row in df.itertuples(index=False)])
+
+    script3 = f"""
+    CREATE TABLE IF NOT EXISTS {db_name}.data_{process_name} (
+                register_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                timestamp_device TIMESTAMP,
+                {sql_cols}
+            );
+            """
+    scripts = f"{script1}{script2}{script3}"
+    try:
+        conn = psycopg2.connect(
+            host=os.getenv("POSTGRES_HOST"),
+            port=os.getenv("POSTGRES_PORT"),
+            user=os.getenv("POSTGRES_USER"),
+            password=os.getenv("POSTGRES_PASSWORD")
+        )
+        # conn.autocommit = True
+        cursor = conn.cursor()
+        cursor.execute(scripts)
+        conn.commit()
+        cursor.close()
+        conn.close()
+    except Exception as e:
+        print(f"error create table:{e}")
+        error_message = f"error create table:{e}"
+        return error_message
+    finally:
+        cursor.close()
+        conn.close()
+
+
 def final_config():
     # try:
     # insert project_tb
@@ -683,6 +784,10 @@ def final_config():
     error_schedule_tb = schedule_tb()
     # insert kafka topic
     error_kafka_tb = kafka_tb()
+    # create database
+    error_create_db = create_db_postgres()
+    # create table 
+    error_create_tb = create_table_postgres()
 
     if st.session_state.factor == 3:
         # insert external_tb
@@ -690,10 +795,11 @@ def final_config():
         # insert external_col_tb
         error_external_col_tb = external_col_tb()
         return (error_project_tb,error_machine_tb,error_col_name_tb,error_calculate_tb,
-                error_schedule_tb,error_kafka_tb,error_external_tb,error_external_col_tb)
+                error_schedule_tb,error_kafka_tb,error_external_tb,error_external_col_tb,
+                error_create_db,error_create_tb)
     else:
         return (error_project_tb,error_machine_tb,error_col_name_tb,error_calculate_tb,
-                error_schedule_tb,error_kafka_tb)
+                error_schedule_tb,error_kafka_tb,error_create_db,error_create_tb)
         
     # except Exception as e:
     #     print(f"cannot create project:{e}")
