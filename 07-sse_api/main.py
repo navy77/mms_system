@@ -1,21 +1,21 @@
 import asyncio
 import json
-from fastapi import FastAPI, Request,HTTPException
+from fastapi import FastAPI, Request,HTTPException,status
+from fastapi.responses import StreamingResponse
 from aiokafka import AIOKafkaConsumer
-from sse_starlette.sse import EventSourceResponse
-import os ,uuid
 import dotenv
 from fastapi.middleware.cors import CORSMiddleware
-from database import conn_postgres,client
+import os
 import pandas as pd 
 from datetime import datetime
+from database import conn_postgres,client
 import pytz
+import re
 import warnings
-from collections import defaultdict
+
 
 warnings.filterwarnings('ignore')
-
-
+dotenv.load_dotenv()
 app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
@@ -25,140 +25,114 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-queue = asyncio.Queue(maxsize=20000)
-
-dotenv.load_dotenv()
-# KAFKA_TOPIC = os.getenv("KAFKA_TOPIC_1")
-KAFKA_TOPIC = os.getenv("KAFKA_TOPIC").split(",")
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_SERVER")
-topic_queues = {topic: asyncio.Queue(maxsize=20000) for topic in KAFKA_TOPIC}
-
-# Kafka Consumer
-async def consume_kafka():
-    consumer = AIOKafkaConsumer(
-        *KAFKA_TOPIC,
-        bootstrap_servers=KAFKA_BOOTSTRAP,
-        group_id="sse-dashboard-group",
-        auto_offset_reset="latest",
-        enable_auto_commit=True,
-        auto_commit_interval_ms=5000,
-        max_poll_interval_ms=600000,
-        session_timeout_ms=30000,
-        heartbeat_interval_ms=10000,
-        value_deserializer=lambda m: json.loads(m.decode("utf-8"))
-    )
-    await consumer.start()
-    try:
-        async for msg in consumer:
-            topic = msg.topic
-            if topic in topic_queues:
-                try:
-                    topic_queues[topic].put_nowait(msg.value)
-                    # queue.put_nowait(msg.value)
-                except asyncio.QueueFull:
-                    pass
-    finally:
-        await consumer.stop()
+df_device_status = pd.DataFrame()
 
 
-# SSE endpoint
-# @app.get("/stream")
-# async def stream(request: Request):
+def format_sse_message(data: list) -> str:
+    return f"data: {json.dumps(data)}\n\n"
 
-#     async def event_generator():
-#         while True:
-#             if await request.is_disconnected():
-#                 break
-
-#             await asyncio.sleep(5)
-#             batch = []
-#             try:
-#                 while True:
-#                     batch.append(queue.get_nowait())
-#             except asyncio.QueueEmpty:
-#                 pass
-#             if batch:
-#                 df = pd.DataFrame(batch)
-#                 topic = df['topic'].iloc[0].split("/")[0]
-#                 if topic in ['status','alarm']:
-#                     df = clean_status(df)
-#                 json_data = df.to_json(orient="records")
-#                 yield {"data": json_data}
-#                 print(df.head(10))
-#     return EventSourceResponse(event_generator())
 
 @app.get("/stream/{topic}")
-async def stream(topic: str, request: Request):
-    if topic not in topic_queues:
-        raise HTTPException(status_code=404, detail="Topic not found")
-
-    queue = topic_queues[topic]
+async def stream_events(topic: str, request: Request):
+    checker_consumer = AIOKafkaConsumer(
+        bootstrap_servers=KAFKA_BOOTSTRAP
+    )
+    await checker_consumer.start()
+    try:
+        existing_topics = await checker_consumer.topics()
+        if topic not in existing_topics:
+            print(f"Error: Topic '{topic}' not found in Kafka Cluster.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Kafka topic '{topic}' does not exist on the broker."
+            )
+    finally:
+        await checker_consumer.stop()
 
     async def event_generator():
-        while True:
-            if await request.is_disconnected():
-                break
-            await asyncio.sleep(5)
-            batch = []
-            try:
-                while True:
-                    batch.append(queue.get_nowait())
-            except asyncio.QueueEmpty:
-                pass
+        consumer = AIOKafkaConsumer(
+            topic,
+            bootstrap_servers=KAFKA_BOOTSTRAP,
+            value_deserializer=lambda v: json.loads(v.decode('utf-8')),
+            auto_offset_reset='latest'
+        )
+        await consumer.start()
+        try:
+            while True:
+                latest_data_map = {}
 
-            if batch:
-                df = pd.DataFrame(batch)
-                topic = df['topic'].iloc[0].split("/")[0]
-                if topic in ['status','alarm']:
-                    df = clean_status(df)
-                    print(df.head(5))
-                json_data = df.to_json(orient="records")
-                yield {"data": json_data}
+                end_time = asyncio.get_event_loop().time() + 5.0
+                while asyncio.get_event_loop().time() < end_time:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        remaining_time = end_time - asyncio.get_event_loop().time()
+                        if remaining_time <= 0:
+                            break
+                        msg = await asyncio.wait_for(consumer.getone(), timeout=max(0.1, remaining_time))
+                        msg_value = msg.value
+                        cache_key = msg_value.get("topic")
 
-    return EventSourceResponse(event_generator())
-# ----------------------
+                        if cache_key:
+                            latest_data_map[cache_key] = msg_value
+
+                    except asyncio.TimeoutError:
+                        continue
+
+                if await request.is_disconnected():
+                    print("Client disconnected.")
+                    break
+
+                if latest_data_map:
+                    output_batch = list(latest_data_map.values())
+                    if topic[2] == 'd':
+                        yield format_sse_message(output_batch)
+                    else:
+                        df_raw = pd.DataFrame(output_batch)
+                        df = clean_status(df_raw)
+                        output_batch = df.values.tolist()
+
+                        yield format_sse_message(output_batch)
+                else:
+                    yield ": ping\n\n"
+        finally:
+            print("Cleaning up Kafka consumer...")
+            await consumer.stop()
+
+    return StreamingResponse(
+        event_generator(), 
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "Connection": "keep-alive"}
+    )
+
 # Startup
 # ----------------------
 @app.on_event("startup")
 async def startup():
-    global div,process
-    project_id = "mic01"
+    global div,process,df_device_status
+
+    project_id = os.getenv("PROJECT_ID")
     query= f"SELECT div_name,process FROM project_tb WHERE project_id = '{project_id}'"
     conn = conn_postgres
     df = pd.read_sql_query(query,conn)
-    div = df.iloc[0,0]
-    process = df.iloc[0,1]
+    if len(df) == 0:
+        print(f"Error:Project ID mistake.")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error:Project ID mistake."
+        )
+    else:
+        div = df.iloc[0,0]
+        process = df.iloc[0,1]
 
-    # get device status
-    asyncio.create_task(get_deice_status())
-    # get data from kafka
-    asyncio.create_task(consume_kafka())
+    asyncio.create_task(get_device_status())
 
-async def get_deice_status():
+async def get_device_status():
     global df_device_status
     while True:
         df_device_status = device_status(div, process)
-        await asyncio.sleep(360)  
-
-# clean data status & alarm
-def clean_status(df):
-    try:
-        df = df.copy()
-        df['mc_no'] = df['topic'].str.split("/").str[3]
-        df = pd.merge(df,df_device_status,on='mc_no',how='left')
-        # df = df.fillna(0)
-        df['status'] = df.apply(lambda row: row['status'] if row['device_status'] == 1 else 'error', axis=1)
-        df = df.fillna(0)
-        df = df[['ts','mc_no','topic', 'status']]
-        df['ts'] = pd.to_datetime(df['ts'], errors='coerce')
-        df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
-        
-        df['status'] = df.apply(lambda row: row['status'] if row['status'] != 0 else 'no-data', axis=1)
-        df['topic'] = df.apply(lambda row: row['topic'] if row['topic'] != 0 else '-', axis=1)
-        return df
-
-    except Exception as e:
-        raise print(f"Cannot calculate {e}")
+        await asyncio.sleep(300)  
 
 def device_status(div,process):
     try:
@@ -195,3 +169,21 @@ def device_status(div,process):
         return df
     except Exception as e:
         raise print(f"Cannot get device status {e}")
+    
+def clean_status(df):
+    try:
+        df = df.copy()
+        df['mc_no'] = df['topic'].str.split("/").str[3]
+        df = pd.merge(df,df_device_status,on='mc_no',how='left')
+        # df = df.fillna(0)
+        df['status'] = df.apply(lambda row: row['status'] if row['device_status'] == 1 else 'error', axis=1)
+        df = df.fillna(0)
+        df = df[['ts','mc_no','topic', 'status']]
+        df['ts'] = pd.to_datetime(df['ts'], errors='coerce')
+        df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
+        
+        df['status'] = df.apply(lambda row: row['status'] if row['status'] != 0 else 'no-data', axis=1)
+        df['topic'] = df.apply(lambda row: row['topic'] if row['topic'] != 0 else '-', axis=1)
+        return df
+    except Exception as e:
+        raise print(f"Cannot calculate {e}")
