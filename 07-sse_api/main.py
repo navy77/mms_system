@@ -2,20 +2,22 @@ import asyncio
 import json
 import os
 import warnings
-from datetime import datetime
+from datetime import datetime, timedelta
 import dotenv
-from fastapi import FastAPI, Request, HTTPException, status
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from aiokafka import AIOKafkaConsumer
-import pandas as pd
 import pytz
 from database import conn_postgres, client
+
 
 warnings.filterwarnings('ignore')
 dotenv.load_dotenv()
 
 app = FastAPI()
+
+# allow COR
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -25,10 +27,12 @@ app.add_middleware(
 )
 
 KAFKA_BOOTSTRAP = os.getenv("KAFKA_SERVER")
+project_id = os.getenv("PROJECT_ID")
 
 div = None
 process = None
-df_device_status = pd.DataFrame()
+all_mc_numbers = set()
+cached_device_status = {}
 
 topic_streams = {}
 streams_lock = asyncio.Lock()
@@ -37,13 +41,13 @@ streams_lock = asyncio.Lock()
 def format_sse_message(data: list) -> str:
     return f"data: {json.dumps(data)}\n\n"
 
-async def global_kafka_worker(topic: str):
-    global df_device_status
+async def kafka_consume_msg(topic: str):
+    global cached_device_status, all_mc_numbers
     
     consumer = AIOKafkaConsumer(
         topic,
         bootstrap_servers=KAFKA_BOOTSTRAP,
-        group_id=f'fastapi-sse-group-{topic}', # แยก Group ตาม Topic
+        group_id=f'fastapi-sse-group-{topic}',
         value_deserializer=lambda v: json.loads(v.decode('utf-8')),
         auto_offset_reset='latest'
     )
@@ -55,7 +59,7 @@ async def global_kafka_worker(topic: str):
         while True:
             latest_data_map = {}
             end_time = asyncio.get_event_loop().time() + 5.0
-            
+
             # working every 5 sec
             while asyncio.get_event_loop().time() < end_time:
                 remaining_time = end_time - asyncio.get_event_loop().time()
@@ -77,16 +81,9 @@ async def global_kafka_worker(topic: str):
                 if topic[2] == 'd':
                     sse_msg = format_sse_message(output_batch)
                 else:
-                    loop = asyncio.get_running_loop()
-                    current_status_df = df_device_status.copy()
-                    output_batch = await loop.run_in_executor(
-                        None, 
-                        clean_status_sync, 
-                        output_batch, 
-                        current_status_df
-                    )
-                    sse_msg = format_sse_message(output_batch)
-                
+                    cleaned_batch = clean_status(output_batch)
+                    sse_msg = format_sse_message(cleaned_batch)
+
                 # distribute data each request browser
                 async with streams_lock:
                     if topic in topic_streams:
@@ -111,38 +108,123 @@ async def global_kafka_worker(topic: str):
                 del topic_streams[topic]
         print(f"Stopped Consumer for Topic: {topic}")
 
-
 # update every 5 min
-async def get_device_status_worker():
-    global df_device_status, div, process
-    loop = asyncio.get_running_loop()
-    
+async def get_device_status():
+    global cached_device_status, div, process, all_mc_numbers
     while True:
         try:
-            df_new = await loop.run_in_executor(None, fetch_device_status_sync, div, process)
-            if df_new is not None:
-                df_device_status = df_new
-                print(f" Device status cached successfully at {datetime.now()}")
+            cursor = conn_postgres.cursor()
+            cursor.execute(f"SELECT mc_no FROM machine_tb WHERE project_id = '{project_id}'")
+            all_mc_numbers = {row[0] for row in cursor.fetchall()}
+            cursor.close()
+
+            # clickhouse
+            query = f"SELECT topic, ts, broker FROM (SELECT topic, ts, broker, row_number() OVER (PARTITION BY topic ORDER BY ts DESC) AS rn FROM iot_db.mqtt{div}{process}) WHERE rn = 1"
+            result = client.query(query)
+
+            mqtt_latest = {}
+            for row in result.result_rows:
+                topic_str = row[0]
+                ts_val = row[1]
+                broker_val = row[2]
+
+                try:
+                    mc_no = topic_str.split("/")[3]
+                    mqtt_latest[mc_no] = {"ts": ts_val, "broker": broker_val}
+                except IndexError:
+                    continue
+
+            new_status_map = {}
+            now_bangkok = datetime.now(pytz.timezone("Asia/Bangkok"))
+            for mc_no in all_mc_numbers:
+                if mc_no in mqtt_latest:
+                    mqtt_info = mqtt_latest[mc_no]
+                    ts = mqtt_info["ts"]
+                    broker = mqtt_info["broker"]
+                    
+                    # จัดการแปลงเวลาและเปรียบเทียบความห่าง (Diff)
+                    if isinstance(ts, str):
+                        ts = datetime.strptime(ts.split(".")[0], '%Y-%m-%d %H:%M:%S')
+                    if ts.tzinfo is None:
+                        ts = pytz.timezone("Asia/Bangkok").localize(ts)
+                        
+                    # เช็กว่าข้อมูลเก่าเกิน 6 นาทีไหม
+                    is_within_6_min = (now_bangkok - ts) <= timedelta(minutes=6)
+                    
+                    if broker == 1 and is_within_6_min:
+                        new_status_map[mc_no] = 1 # ปกติ
+                    else:
+                        new_status_map[mc_no] = 0 # ออฟไลน์
+                else:
+                    new_status_map[mc_no] = 0 # ไม่มีข้อมูลในระบบเลย   
+
+            cached_device_status = new_status_map
         except Exception as e:
-            print(f"❌ Error updating device status: {e}")
-            
+            print(f"❌ Error updating device status: {e}")  
+
         await asyncio.sleep(300) 
+
+def clean_status(output_batch: list) -> list:
+    global cached_device_status
+    cleaned_data = []
+    
+    for msg in output_batch:
+        topic_str = msg.get('topic', '-')
+        ts_str = msg.get('ts', 0)
+        status_val = msg.get('status', 'no-data')
+        
+        try:
+            mc_no = topic_str.split("/")[3] if topic_str != '-' else '-'
+        except IndexError:
+            mc_no = '-'
+        
+        device_on = cached_device_status.get(mc_no, 0)
+        
+        final_status = status_val if device_on == 1 else 'error'
+        if final_status == 0:
+            final_status = 'no-data'
+            
+        if isinstance(ts_str, str) and "T" not in ts_str:
+            try:
+                ts_str = ts_str.replace(" ", "T")
+            except:
+                pass
+
+        cleaned_data.append([
+            ts_str,
+            mc_no,
+            topic_str,
+            final_status
+        ])
+        
+    return cleaned_data
 
 @app.on_event("startup")
 async def startup():
     global div, process
-    project_id = os.getenv("PROJECT_ID")
-    query = f"SELECT div_name, process FROM project_tb WHERE project_id = '{project_id}'"
+    if not project_id:
+        print("Error: PROJECT_ID environment variable is missing.")
+        return
+    try:
+        cursor = conn_postgres.cursor()
+        query = f"SELECT div_name, process FROM project_tb WHERE project_id = '{project_id}'"
+        cursor.execute(query)
+        row = cursor.fetchone()
+        cursor.close()
 
-    df = pd.read_sql_query(query, conn_postgres)
-    if len(df) == 0:
-        print("❌ Error: Project ID mistake.")
-        raise RuntimeError("Initial Project ID lookup failed.")
-    
-    div = df.iloc[0, 0]
-    process = df.iloc[0, 1]
-    asyncio.create_task(get_device_status_worker())
+        if row is None:
+            print("Error: Project ID mistake.")
+            raise RuntimeError("Initial Project ID lookup failed.")
 
+        div = row[0]
+        process = row[1]
+        print(f"Found Project Config (Pure Python): div={div}, process={process}")
+        
+        asyncio.create_task(get_device_status())
+        
+    except Exception as e:
+        print(f"Database error during startup: {e}")
+        raise RuntimeError(f"Startup failed due to DB error: {e}")
 
 @app.get("/stream/{topic}")
 async def stream_events(topic: str, request: Request):
@@ -151,7 +233,7 @@ async def stream_events(topic: str, request: Request):
     async with streams_lock:
         if topic not in topic_streams:
             topic_streams[topic] = set()
-            asyncio.create_task(global_kafka_worker(topic))
+            asyncio.create_task(kafka_consume_msg(topic))
             
         client_queue = asyncio.Queue()
         topic_streams[topic].add(client_queue)
@@ -178,69 +260,3 @@ async def stream_events(topic: str, request: Request):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "Connection": "keep-alive"}
     )
-
---------------------------------------------------------------------
-
-def fetch_device_status_sync(current_div, current_process):
-    try:
-        query = f"SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY topic ORDER BY ts DESC) AS rn FROM iot_db.mqtt{current_div}{current_process}) WHERE rn = 1"
-        result = client.query(query)
-        column_names = result.column_names
-        rows = result.result_rows
-        
-        mqtt = [dict(zip(column_names, row)) for row in rows]
-        df_mqtt = pd.DataFrame(mqtt)
-        if df_mqtt.empty:
-            return pd.DataFrame(columns=['mc_no', 'device_status'])
-            
-        df_mqtt['mc_no'] = df_mqtt['topic'].str.split("/").str[3]
-        df_mqtt = df_mqtt[['ts', 'mc_no', 'topic', 'broker']]
-
-        query_project_id = f"SELECT project_id FROM project_tb WHERE process = '{current_process}'"
-        project_id = pd.read_sql_query(query_project_id, conn_postgres).iloc[0, 0]
-        query_mc_no = f"SELECT mc_no FROM machine_tb WHERE project_id = '{project_id}'"
-        df_mc_all = pd.read_sql_query(query_mc_no, conn_postgres)
-
-        df = pd.merge(df_mc_all, df_mqtt, on='mc_no', how='left')
-        df = df.fillna(0)
-
-        current_time = datetime.now(pytz.timezone("Asia/Bangkok")).strftime('%Y-%m-%d %H:%M:%S')
-        df["current_time"] = current_time
-        df['current_time'] = pd.to_datetime(df['current_time'])
-        df['ts'] = pd.to_datetime(df['ts'])
-        df['ts'] = df['ts'].dt.tz_localize(None)
-
-        df['diff'] = df["current_time"] - df["ts"]
-        df['diff'] = df['diff'].fillna(pd.Timedelta(-1))
-        df['judge'] = df['diff'].apply(lambda x: 0 if x > pd.Timedelta(minutes=6) else 1)
-        df['device_status'] = df.apply(lambda row: 1 if (row['broker'] == 1) and (row['judge'] == 1) else 0, axis=1)
-        
-        return df[['mc_no', 'device_status']]
-    except Exception as e:
-        print(f"Error executing fetch_device_status_sync: {e}")
-        return None
-
-
-def clean_status_sync(output_batch, current_device_status):
-    try:
-        df = pd.DataFrame(output_batch)
-        if df.empty:
-            return []
-            
-        df['mc_no'] = df['topic'].str.split("/").str[3]
-        df = pd.merge(df, current_device_status, on='mc_no', how='left')
-        
-        df['status'] = df.apply(lambda row: row['status'] if row['device_status'] == 1 else 'error', axis=1)
-        df = df.fillna(0)
-        df = df[['ts', 'mc_no', 'topic', 'status']]
-        
-        df['ts'] = pd.to_datetime(df['ts'], errors='coerce')
-        df['ts'] = df['ts'].dt.strftime('%Y-%m-%dT%H:%M:%S')
-
-        df['status'] = df.apply(lambda row: row['status'] if row['status'] != 0 else 'no-data', axis=1)
-        df['topic'] = df.apply(lambda row: row['topic'] if row['topic'] != 0 else '-', axis=1)
-        
-        return df.values.tolist()
-    except Exception as e:
-        print(f"Error in clean_status_sync: {e}")
-        return []
